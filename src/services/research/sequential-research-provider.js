@@ -49,7 +49,7 @@ function buildResearchPrompt(query, sources) {
     "internalReport: expediente editorial exhaustivo para el equipo SERCO. Incluye objetivo, resumen ejecutivo, hallazgos, contraste y calidad de fuentes, limitaciones, discrepancias, información faltante y recomendaciones editoriales. No lo redactes como contenido aprobado.",
     "visitorAnswer: respuesta inicial directa. Contesta primero lo preguntado, normalmente entre 50 y 130 palabras y como máximo 3 párrafos breves. Incluye solo las acepciones pertinentes, un ejemplo si ayuda y referencias [n]. Cada oración que contenga información factual debe llevar una o más referencias [n] que respalden esa oración; no agrupes varias afirmaciones independientes en una sola oración para ocultar afirmaciones sin respaldo. Si un dato no está respaldado, no lo presentes como hecho: explica brevemente que no pudo confirmarse con las fuentes recuperadas. No incluyas metodología interna ni preguntes si desea otra búsqueda.",
     "expandedAnswer: explicación ampliada para el mismo visitante si solicita más detalles. Desarrolla conceptos pertinentes, ejemplos, distinciones técnicas y precauciones respaldadas. Cada oración que contenga información factual debe llevar una o más referencias [n] que respalden esa oración; no agrupes varias afirmaciones independientes en una sola oración para ocultar afirmaciones sin respaldo. Si un dato no está respaldado, no lo presentes como hecho: explica brevemente que no pudo confirmarse con las fuentes recuperadas. Mantén trazabilidad con referencias [n].",
-    "claimEvidence: índice editorial de afirmaciones sustantivas. Cada elemento debe registrar una afirmación por elemento y contener section (internalReport, visitorAnswer o expandedAnswer), claim (fragmento textual literal de 12 a 500 caracteres, copiado de esa sección e incluyendo las referencias [n] de la oración correspondiente), assessment (supported, partial, unsupported o uncertain) y sourceIds (índices exactos de las fuentes citadas en ese fragmento). Registra todas las afirmaciones fácticas sustantivas que aparezcan en cada sección. Si una sección no contiene afirmaciones sustantivas, no inventes una entrada para ella. No omitas ninguna oración citada. Para unsupported usa sourceIds vacío y no añadas referencias [n]; supported o partial requieren al menos una referencia [n] y sus sourceIds deben coincidir exactamente con ellas. No inventes afirmaciones ni fuentes. Es autoevaluación del modelo, no verificación independiente.",
+    "claimEvidence: índice editorial de afirmaciones sustantivas. Cada elemento debe registrar una afirmación por elemento y contener section (internalReport, visitorAnswer o expandedAnswer), claim (fragmento textual literal de 12 a 2000 caracteres, copiado de esa sección e incluyendo las referencias [n] de la oración correspondiente), assessment (supported, partial, unsupported o uncertain) y sourceIds (índices exactos de las fuentes citadas en ese fragmento). Registra todas las afirmaciones fácticas sustantivas que aparezcan en cada sección. Si una sección no contiene afirmaciones sustantivas, no inventes una entrada para ella. No omitas ninguna oración citada. Para unsupported usa sourceIds vacío y no añadas referencias [n]; supported o partial requieren al menos una referencia [n] y sus sourceIds deben coincidir exactamente con ellas. No inventes afirmaciones ni fuentes. Es autoevaluación del modelo, no verificación independiente.",
     "No presentes como certeza lo que las fuentes no permiten confirmar. Si la consulta es ambigua, no elijas una interpretación solo porque aparezca primero: explica las acepciones pertinentes y qué contexto permite distinguirlas.",
     "No afirmes que la investigación externa es una publicación oficial de SERCO."
   ].join("\n");
@@ -122,7 +122,7 @@ function rebuildClaimEvidenceFromCitations(sections) {
   const rebuilt = [];
   for (const section of ["internalReport", "visitorAnswer", "expandedAnswer"]) {
     for (const statement of splitCitedStatements(sections && sections[section])) {
-      if (statement.length < 12 || statement.length > 500) return null;
+      if (statement.length < 12 || statement.length > 2000) return null;
       const sourceIds = [...new Set([...statement.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])))];
       if (!sourceIds.length) continue;
       rebuilt.push({
@@ -239,7 +239,11 @@ function splitResearchStatements(value) {
 }
 
 function splitCitedStatements(value) {
-  return splitResearchStatements(value).filter((statement) => /\[\d+\]/.test(statement));
+  return splitResearchStatements(value).filter((statement) => {
+    if (!/\[\d+\]/.test(statement)) return false;
+    const factualText = statement.replace(/\[\d+\]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
+    return factualText.length >= 8;
+  });
 }
 
 function validateClaimEvidenceAgainstSections(value, sections, sourceCount) {
