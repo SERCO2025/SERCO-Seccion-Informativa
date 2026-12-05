@@ -139,6 +139,20 @@ function createAskHttpHandler(orchestrator, options = {}) {
       const result = await orchestrator.ask({ question, locale: body.locale });
       return send(res, 200, result);
     } catch (error) {
+      const providerAttempts = Array.isArray(error && error.attempts)
+        ? error.attempts.map((attempt) => ({
+            provider: attempt && typeof attempt.provider === "string" ? attempt.provider : "unknown",
+            model: attempt && typeof attempt.model === "string" ? attempt.model : null,
+            code: attempt && typeof attempt.code === "string" ? attempt.code : "AI_PROVIDER_ERROR"
+          }))
+        : undefined;
+      console.error("[ask:http] orchestration_failed", {
+        requestId: req.headers && (req.headers["x-vercel-id"] || req.headers["x-request-id"]) || null,
+        name: error && error.name,
+        code: error && error.code,
+        providerAttempts
+      });
+
       if (error instanceof AskInputError) {
         return send(res, 400, {
           error: {
