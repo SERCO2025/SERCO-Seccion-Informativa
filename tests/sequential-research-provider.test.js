@@ -630,3 +630,36 @@ test("continúa al siguiente proveedor cuando Groq informa salida truncada", asy
   assert.equal(result.providerAttempts[1].finishReason, "length");
 });
 
+
+
+test("reconstruye afirmaciones citadas de más de 500 caracteres", () => {
+  const longStatement = ("La trabe transmite las cargas recibidas hacia sus apoyos estructurales y participa en la distribución de esfuerzos dentro del sistema resistente. ").repeat(5).trim() + " [1].";
+  assert.ok(longStatement.length > 500);
+  assert.ok(longStatement.length <= 2000);
+  const raw = JSON.stringify({
+    internalReport: longStatement,
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Su diseño depende de las cargas y condiciones de apoyo [1].",
+    claimEvidence: [
+      { section: "internalReport", claim: "La trabe conduce los esfuerzos hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "Su diseño depende de las cargas y condiciones de apoyo [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.claimEvidence[0].claim, longStatement);
+});
+
+test("no exige una afirmación sustantiva para una referencia aislada", () => {
+  const raw = JSON.stringify({
+    internalReport: "[1].",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Su diseño depende de las cargas y condiciones de apoyo [1].",
+    claimEvidence: [
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "Su diseño depende de las cargas y condiciones de apoyo [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  assert.doesNotThrow(() => parseResearchOutput(raw, 1));
+});
