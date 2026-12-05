@@ -543,7 +543,21 @@ test("clasifica de forma específica el JSON malformado y las secciones faltante
   );
 });
 
-test("clasifica por separado el índice de evidencias que no cubre una sección", () => {
+test("permite omitir una sección sin afirmaciones factuales del índice de evidencias", () => {
+  const raw = JSON.stringify({
+    internalReport: "Nota editorial: no se identificaron afirmaciones factuales que requieran cita.",
+    visitorAnswer: "El concreto endurecido desarrolla resistencia con el tiempo [1].",
+    expandedAnswer: "La resistencia del concreto se evalúa mediante ensayos normalizados [1].",
+    claimEvidence: [
+      { section: "visitorAnswer", claim: "El concreto endurecido desarrolla resistencia con el tiempo [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "La resistencia del concreto se evalúa mediante ensayos normalizados [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidence.length, 2);
+});
+
+test("rechaza una sección citada que no tiene su afirmación en el índice de evidencias", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
     visitorAnswer: "Respuesta sustentada en la fuente [1].",
@@ -555,7 +569,7 @@ test("clasifica por separado el índice de evidencias que no cubre una sección"
   });
   assert.throws(
     () => parseResearchOutput(raw, 1),
-    { code: "INVALID_RESEARCH_OUTPUT", subcode: "MISSING_EVIDENCE_SECTION" }
+    { code: "INVALID_RESEARCH_OUTPUT", subcode: "UNCOVERED_CITED_STATEMENT" }
   );
 });
 
