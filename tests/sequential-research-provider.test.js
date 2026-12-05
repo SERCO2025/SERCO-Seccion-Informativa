@@ -291,6 +291,27 @@ test("rechaza un índice vacío cuando las respuestas contienen citas", () => {
   assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
 });
 
+test("reconstruye el índice cuando el modelo parafrasea claim, sin marcar las fuentes como verificadas", () => {
+  const raw = JSON.stringify({
+    internalReport: "La trabe transmite cargas hacia los apoyos [1].",
+    visitorAnswer: "Una trabe es un elemento estructural horizontal que transmite cargas a sus apoyos [1].",
+    expandedAnswer: "Su función depende del sistema estructural y de las cargas que recibe [1].",
+    claimEvidence: [
+      { section: "internalReport", claim: "La viga lleva cargas hacia los apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Una trabe es una pieza estructural [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "La función depende del sistema [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.deepEqual(parsed.claimEvidence.map((item) => item.assessment), ["uncertain", "uncertain", "uncertain"]);
+  assert.deepEqual(parsed.claimEvidence.map((item) => item.claim), [
+    "La trabe transmite cargas hacia los apoyos [1].",
+    "Una trabe es un elemento estructural horizontal que transmite cargas a sus apoyos [1].",
+    "Su función depende del sistema estructural y de las cargas que recibe [1]."
+  ]);
+});
+
 test("rechaza afirmaciones del índice que no aparecen en la sección declarada", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
