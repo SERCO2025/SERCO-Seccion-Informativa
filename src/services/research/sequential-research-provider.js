@@ -123,7 +123,7 @@ function rebuildClaimEvidenceFromCitations(sections) {
   for (const section of ["internalReport", "visitorAnswer", "expandedAnswer"]) {
     for (const statement of splitCitedStatements(sections && sections[section])) {
       if (statement.length < 12 || statement.length > 500) return null;
-      const sourceIds = [...new Set([...statement.matchAll(/\\[(\\d+)\\]/g)].map((match) => Number(match[1])))];
+      const sourceIds = [...new Set([...statement.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])))];
       if (!sourceIds.length) continue;
       rebuilt.push({
         section,
