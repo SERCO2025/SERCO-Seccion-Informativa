@@ -312,7 +312,7 @@ test("reconstruye el índice cuando el modelo parafrasea claim, sin marcar las f
   ]);
 });
 
-test("rechaza afirmaciones del índice que no aparecen en la sección declarada", () => {
+test("reconstruye desde el texto citado e ignora afirmaciones inventadas en el índice del modelo", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
     visitorAnswer: "Respuesta sustentada en la fuente [1].",
@@ -323,7 +323,13 @@ test("rechaza afirmaciones del índice que no aparecen en la sección declarada"
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.deepEqual(parsed.claimEvidence.map((item) => item.claim), [
+    "Informe documental con referencia [1].",
+    "Respuesta sustentada en la fuente [1].",
+    "Explicación ampliada con referencia [1]."
+  ]);
 });
 
 test("rechaza sourceIds que no coinciden con las referencias del fragmento", () => {
@@ -340,7 +346,7 @@ test("rechaza sourceIds que no coinciden con las referencias del fragmento", () 
   assert.throws(() => parseResearchOutput(raw, 2), { code: "INVALID_RESEARCH_OUTPUT" });
 });
 
-test("rechaza sourceIds no citados en afirmaciones marcadas como inciertas", () => {
+test("reconstruye sourceIds desde las citas reales cuando el índice del modelo no coincide", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
     visitorAnswer: "Respuesta sustentada en la fuente [1].",
@@ -351,7 +357,10 @@ test("rechaza sourceIds no citados en afirmaciones marcadas como inciertas", () 
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.claimEvidence[1].claim, "Respuesta sustentada en la fuente [1].");
+  assert.deepEqual(parsed.claimEvidence[1].sourceIds, [1]);
 });
 
 test("rechaza citas de una sección que no aparecen en su índice de afirmaciones", () => {
