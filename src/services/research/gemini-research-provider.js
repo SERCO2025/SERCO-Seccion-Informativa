@@ -130,7 +130,7 @@ function validateClaimEvidence(value, sourceCount) {
         !allowedAssessments.has(item.assessment) ||
         typeof item.claim !== "string" ||
         item.claim.trim().length < 12 ||
-        item.claim.trim().length > 500 ||
+        item.claim.trim().length > 2000 ||
         !Array.isArray(item.sourceIds) ||
         item.sourceIds.length > sourceCount ||
         item.sourceIds.some((id) => !Number.isInteger(id) || id < 1 || id > sourceCount) ||
