@@ -118,6 +118,24 @@ function diagnoseClaimEvidenceAgainstSections(value, sections, sourceCount) {
   return null;
 }
 
+function rebuildClaimEvidenceFromCitations(sections) {
+  const rebuilt = [];
+  for (const section of ["internalReport", "visitorAnswer", "expandedAnswer"]) {
+    for (const statement of splitCitedStatements(sections && sections[section])) {
+      if (statement.length < 12 || statement.length > 500) return null;
+      const sourceIds = [...new Set([...statement.matchAll(/\\[(\\d+)\\]/g)].map((match) => Number(match[1])))];
+      if (!sourceIds.length) continue;
+      rebuilt.push({
+        section,
+        claim: statement,
+        assessment: "uncertain",
+        sourceIds
+      });
+    }
+  }
+  return rebuilt.length ? rebuilt : null;
+}
+
 function parseResearchOutput(raw, sourceCount) {
   if (typeof raw !== "string" || !raw.trim()) {
     throw new ResearchSynthesisError("El proveedor no devolvió contenido.", "INVALID_RESEARCH_OUTPUT", "EMPTY_OUTPUT");
@@ -141,11 +159,26 @@ function parseResearchOutput(raw, sourceCount) {
     throw new ResearchSynthesisError("Falta una de las secciones requeridas.", "INVALID_RESEARCH_OUTPUT", "MISSING_REQUIRED_SECTION");
   }
 
-  const evidenceFailure = diagnoseClaimEvidenceAgainstSections(
-    claimEvidence,
-    { internalReport, visitorAnswer, expandedAnswer },
-    sourceCount
-  );
+  const sections = { internalReport, visitorAnswer, expandedAnswer };
+  let effectiveClaimEvidence = claimEvidence;
+  let claimEvidenceMethod = "model_self_assessment_not_independent_verification";
+  let evidenceFailure = diagnoseClaimEvidenceAgainstSections(effectiveClaimEvidence, sections, sourceCount);
+
+  // Si el modelo parafrasea el campo claim y rompe la coincidencia literal,
+  // reconstruir el índice desde las oraciones realmente citadas. No se
+  // considera que las fuentes hayan sido verificadas: assessment queda uncertain.
+  if (evidenceFailure === "EVIDENCE_CLAIM_NOT_FOUND") {
+    const rebuilt = rebuildClaimEvidenceFromCitations(sections);
+    if (rebuilt) {
+      const rebuiltFailure = diagnoseClaimEvidenceAgainstSections(rebuilt, sections, sourceCount);
+      if (!rebuiltFailure) {
+        effectiveClaimEvidence = rebuilt;
+        claimEvidenceMethod = "server_reconstructed_from_citations_unverified";
+        evidenceFailure = null;
+      }
+    }
+  }
+
   if (evidenceFailure) {
     throw new ResearchSynthesisError(
       "El índice editorial no cumple la correspondencia exigida con el texto y sus fuentes.",
@@ -164,7 +197,7 @@ function parseResearchOutput(raw, sourceCount) {
     throw new ResearchSynthesisError("El proveedor citó una fuente que no pertenece a esta búsqueda.", "INVALID_RESEARCH_CITATION", "CITATION_OUT_OF_RANGE");
   }
 
-  return { internalReport, visitorAnswer, expandedAnswer, claimEvidence };
+  return { internalReport, visitorAnswer, expandedAnswer, claimEvidence: effectiveClaimEvidence, claimEvidenceMethod };
 }
 function normalizeEvidenceText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
@@ -543,7 +576,7 @@ function createSequentialResearchProvider(options = {}) {
             visitorAnswer: parsed.visitorAnswer,
             expandedAnswer: parsed.expandedAnswer,
             claimEvidence: parsed.claimEvidence,
-            claimEvidenceMethod: "model_self_assessment_not_independent_verification",
+            claimEvidenceMethod: parsed.claimEvidenceMethod,
             sources,
             sourceCount: sources.length,
             searchQueries: [searchQuery],
