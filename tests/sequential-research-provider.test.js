@@ -633,7 +633,7 @@ test("continúa al siguiente proveedor cuando Groq informa salida truncada", asy
 
 
 test("reconstruye afirmaciones citadas de más de 500 caracteres", () => {
-  const longStatement = ("La trabe transmite las cargas recibidas hacia sus apoyos estructurales y participa en la distribución de esfuerzos dentro del sistema resistente. ").repeat(5).trim() + " [1].";
+  const longStatement = ("La trabe transmite las cargas recibidas hacia sus apoyos estructurales y participa en la distribución de esfuerzos dentro del sistema resistente, ").repeat(5).trim() + " [1].";
   assert.ok(longStatement.length > 500);
   assert.ok(longStatement.length <= 2000);
   const raw = JSON.stringify({
