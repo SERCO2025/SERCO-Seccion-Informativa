@@ -6,6 +6,7 @@ const {
   PROVIDER_ORDER,
   DEFAULT_MODELS,
   parseResearchOutput,
+  buildResearchPrompt,
   createProviderAdapters,
   createSequentialResearchProvider
 } = require("../src/services/research/sequential-research-provider");
@@ -311,6 +312,31 @@ test("acepta más de 60 afirmaciones dentro del límite editorial de 180", () =>
     claimEvidence
   }), 1);
   assert.equal(parsed.claimEvidence.length, 63);
+});
+
+
+test("el prompt exige referencias en todas las oraciones de las respuestas al visitante", () => {
+  const prompt = buildResearchPrompt("¿Qué es una trabe?", []);
+  assert.match(prompt.system, /Cada oración completa de la respuesta debe terminar con una o más referencias/);
+  assert.match(prompt.system, /Cada oración completa de la explicación debe terminar con una o más referencias/);
+  assert.match(prompt.system, /No incluyas frases de transición, comentarios editoriales ni texto de relleno sin referencia/);
+});
+
+test("rechaza aclaraciones sin cita en la respuesta ampliada", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe técnico con referencia [1].",
+    visitorAnswer: "La respuesta técnica está respaldada por la fuente [1].",
+    expandedAnswer: "La explicación técnica está respaldada por la fuente [1]. Esta aclaración no incluye referencia.",
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe técnico con referencia [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "La respuesta técnica está respaldada por la fuente [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "La explicación técnica está respaldada por la fuente [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  assert.throws(() => parseResearchOutput(raw, 1), {
+    code: "INVALID_RESEARCH_OUTPUT",
+    subcode: "UNCITED_EXPANDED_STATEMENT"
+  });
 });
 
 test("acepta un índice editorial que coincide literalmente con las tres secciones", () => {
