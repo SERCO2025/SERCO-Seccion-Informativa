@@ -142,6 +142,47 @@ function isOffTopicConstructionResult(source) {
   return !hasConstructionContext;
 }
 
+const INSTITUTIONAL_RESEARCH_HOSTS = Object.freeze([
+  "gob.mx", "gob.es", "gov", "gov.uk", "gov.au", "europa.eu",
+  "nist.gov", "usgs.gov", "dot.gov", "fhwa.dot.gov",
+  "unam.mx", "ipn.mx", "uanl.mx", "udg.mx", "edu.mx",
+  "edu", "ac.uk", "ac.jp", "ac.nz"
+]);
+
+const TECHNICAL_STANDARDS_HOSTS = Object.freeze([
+  "astm.org", "asce.org", "concrete.org", "aci-int.org",
+  "fib-international.org", "iso.org", "imcyc.com", "smie.org.mx",
+  "cmic.org", "sicartsa.com"
+]);
+
+const SPECIALIZED_INDUSTRY_HOSTS = Object.freeze([
+  "cemix.com", "aceroscrea.com", "cemex.com", "holcim.com",
+  "gerdau.com", "deacero.com", "construrama.com"
+]);
+
+function hostnameMatches(hostname, domains) {
+  return domains.some((domain) => hostname === domain || hostname.endsWith("." + domain));
+}
+
+function getResearchSourceQuality(source) {
+  let hostname = "";
+  try {
+    hostname = new URL(source && source.url).hostname.toLowerCase().replace(/^www\\./, "");
+  } catch {
+    return { tier: 0, label: "Dominio no identificado", category: "unclassified" };
+  }
+  if (hostnameMatches(hostname, INSTITUTIONAL_RESEARCH_HOSTS)) {
+    return { tier: 4, label: "Institucional o académico", category: "institutional_academic" };
+  }
+  if (hostnameMatches(hostname, TECHNICAL_STANDARDS_HOSTS)) {
+    return { tier: 4, label: "Organismo técnico o normativo", category: "technical_standards" };
+  }
+  if (hostnameMatches(hostname, SPECIALIZED_INDUSTRY_HOSTS)) {
+    return { tier: 3, label: "Empresa o entidad especializada", category: "specialized_industry" };
+  }
+  return { tier: 1, label: "Fuente general; autoridad no verificada", category: "general_unverified" };
+}
+
 function selectUsableResearchResults(results, query = "") {
   const excludeDowsing = isGenericVarillasQuery(query);
   const candidates = (Array.isArray(results) ? results : [])
@@ -157,6 +198,9 @@ function selectUsableResearchResults(results, query = "") {
       (!excludeDowsing || !isClearlyDowsingResult(source))
     );
   candidates.sort((a, b) => {
+    const qualityA = getResearchSourceQuality(a.source).tier;
+    const qualityB = getResearchSourceQuality(b.source).tier;
+    if (qualityA !== qualityB) return qualityB - qualityA;
     const scoreA = typeof a.source.score === "number" && Number.isFinite(a.source.score) ? a.source.score : -1;
     const scoreB = typeof b.source.score === "number" && Number.isFinite(b.source.score) ? b.source.score : -1;
     return scoreB - scoreA || a.index - b.index;
@@ -249,6 +293,7 @@ function createGeminiResearchProvider(options = {}) {
         title: source.title.trim(),
         publishedDate: source.publishedDate,
         score: typeof source.score === "number" && Number.isFinite(source.score) ? source.score : null,
+        sourceQuality: getResearchSourceQuality(source),
         excerpt: source.content.trim().slice(0, 1200)
       }));
       const sourceContext = usableResults.map((source, index) => [
@@ -256,6 +301,7 @@ function createGeminiResearchProvider(options = {}) {
         "Título: " + source.title.trim(),
         "URL: " + source.url,
         source.publishedDate ? "Fecha de publicación: " + source.publishedDate : "",
+        "Clasificación preliminar del dominio (no verifica por sí sola la calidad del contenido): " + getResearchSourceQuality(source).label,
         "Puntuación de relevancia de Tavily (señal auxiliar, no prueba de veracidad): " +
           (typeof source.score === "number" && Number.isFinite(source.score) ? source.score : "no disponible"),
         "Fragmento recuperado: " + source.content.trim()
@@ -538,6 +584,7 @@ module.exports = {
   isClearlyDowsingResult,
   isExcludedResearchSource,
   isOffTopicConstructionResult,
+  getResearchSourceQuality,
   selectUsableResearchResults,
   validateClaimEvidence,
   ResearchConfigurationError,
