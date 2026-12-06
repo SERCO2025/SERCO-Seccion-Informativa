@@ -4,6 +4,7 @@ const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models
 const DEFAULT_MODEL = "gemini-3.8-flash";
 const MAX_QUERY_LENGTH = 2000;
 const MAX_SOURCE_COUNT = 8;
+const MAX_CLAIM_EVIDENCE_COUNT = 180;
 
 class ResearchConfigurationError extends Error {
   constructor(message, code = "RESEARCH_NOT_CONFIGURED") {
@@ -121,7 +122,7 @@ function selectUsableResearchResults(results, query = "") {
 }
 
 function validateClaimEvidence(value, sourceCount) {
-  if (!Array.isArray(value) || value.length > 60) return false;
+  if (!Array.isArray(value) || value.length > MAX_CLAIM_EVIDENCE_COUNT) return false;
   const allowedSections = new Set(["internalReport", "visitorAnswer", "expandedAnswer"]);
   const allowedAssessments = new Set(["supported", "partial", "unsupported", "uncertain"]);
   return value.every((item) => {
