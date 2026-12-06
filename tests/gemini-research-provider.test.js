@@ -8,6 +8,7 @@ const {
   collectOutputText,
   buildContextualSearchQuery,
   selectUsableResearchResults,
+  getResearchSourceQuality,
   validateClaimEvidence
 } = require("../src/services/research/gemini-research-provider");
 
@@ -466,4 +467,48 @@ test("excluye resultados de publicidad y redes sociales de una consulta de const
     "https://www.cemix.com/trabe-de-concreto",
     "https://aceroscrea.com/blog/como-hacer-una-trabe-de-concreto-armado"
   ]);
+});
+
+test("prioriza fuentes institucionales y técnicas sobre fuentes generales aunque Tavily les asigne menor puntuación", () => {
+  const selected = selectUsableResearchResults([
+    {
+      url: "https://blogspot.com/trabes",
+      title: "Guía de trabes",
+      content: "Información general de construcción y elementos estructurales.",
+      score: 0.99
+    },
+    {
+      url: "https://www.gob.mx/documentos/trabes",
+      title: "Manual técnico de estructuras",
+      content: "Documento institucional sobre elementos estructurales y cargas.",
+      score: 0.55
+    },
+    {
+      url: "https://www.cemix.com/trabe-de-concreto",
+      title: "Trabe de concreto",
+      content: "Información técnica de un fabricante de materiales.",
+      score: 0.85
+    }
+  ], "¿Qué es una trabe?");
+  assert.equal(selected[0].url, "https://www.gob.mx/documentos/trabes");
+  assert.equal(selected[1].url, "https://www.cemix.com/trabe-de-concreto");
+  assert.equal(selected[2].url, "https://blogspot.com/trabes");
+  assert.equal(getResearchSourceQuality(selected[0]).category, "institutional_academic");
+  assert.equal(getResearchSourceQuality(selected[1]).category, "specialized_industry");
+  assert.equal(getResearchSourceQuality(selected[2]).category, "general_unverified");
+});
+
+test("clasifica organismos técnicos y no confunde clasificación de dominio con verificación de contenido", () => {
+  assert.equal(
+    getResearchSourceQuality({ url: "https://www.astm.org/standards" }).category,
+    "technical_standards"
+  );
+  assert.equal(
+    getResearchSourceQuality({ url: "https://es.scribd.com/documento" }).category,
+    "general_unverified"
+  );
+  assert.equal(
+    getResearchSourceQuality({ url: "not-a-url" }).category,
+    "unclassified"
+  );
 });
