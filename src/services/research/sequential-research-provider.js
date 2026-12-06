@@ -120,9 +120,22 @@ function diagnoseClaimEvidenceAgainstSections(value, sections, sourceCount) {
 
 function rebuildClaimEvidenceFromCitations(sections) {
   const rebuilt = [];
+  const statementCounts = {};
+  let rejectedStatementLength = null;
   for (const section of ["internalReport", "visitorAnswer", "expandedAnswer"]) {
-    for (const statement of splitCitedStatements(sections && sections[section])) {
-      if (statement.length < 12 || statement.length > 2000) return null;
+    const statements = splitCitedStatements(sections && sections[section]);
+    statementCounts[section] = statements.length;
+    for (const statement of statements) {
+      if (statement.length < 12 || statement.length > 2000) {
+        rejectedStatementLength = statement.length;
+        return {
+          value: null,
+          failure: "RECONSTRUCTED_CLAIM_LENGTH_OUT_OF_RANGE",
+          statementCounts,
+          reconstructedClaimCount: rebuilt.length,
+          rejectedStatementLength
+        };
+      }
       const sourceIds = [...new Set([...statement.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])))];
       if (!sourceIds.length) continue;
       rebuilt.push({
@@ -133,7 +146,13 @@ function rebuildClaimEvidenceFromCitations(sections) {
       });
     }
   }
-  return rebuilt.length ? rebuilt : null;
+  return {
+    value: rebuilt.length ? rebuilt : null,
+    failure: rebuilt.length ? null : "NO_CITED_STATEMENTS_TO_RECONSTRUCT",
+    statementCounts,
+    reconstructedClaimCount: rebuilt.length,
+    rejectedStatementLength
+  };
 }
 
 function parseResearchOutput(raw, sourceCount) {
@@ -167,10 +186,19 @@ function parseResearchOutput(raw, sourceCount) {
   // Si el modelo parafrasea el campo claim y rompe la coincidencia literal,
   // reconstruir el índice desde las oraciones realmente citadas. No se
   // considera que las fuentes hayan sido verificadas: assessment queda uncertain.
+  let reconstructionDiagnostics = null;
   if (evidenceFailure === "EVIDENCE_CLAIM_NOT_FOUND") {
-    const rebuilt = rebuildClaimEvidenceFromCitations(sections);
+    const reconstruction = rebuildClaimEvidenceFromCitations(sections);
+    const rebuilt = reconstruction.value;
+    reconstructionDiagnostics = {
+      failure: reconstruction.failure,
+      statementCounts: reconstruction.statementCounts,
+      reconstructedClaimCount: reconstruction.reconstructedClaimCount,
+      rejectedStatementLength: reconstruction.rejectedStatementLength
+    };
     if (rebuilt) {
       const rebuiltFailure = diagnoseClaimEvidenceAgainstSections(rebuilt, sections, sourceCount);
+      reconstructionDiagnostics.failure = rebuiltFailure;
       if (!rebuiltFailure) {
         effectiveClaimEvidence = rebuilt;
         claimEvidenceMethod = "server_reconstructed_from_citations_unverified";
@@ -180,6 +208,18 @@ function parseResearchOutput(raw, sourceCount) {
   }
 
   if (evidenceFailure) {
+    console.warn("[research:evidence] synthesis_rejected", {
+      failure: evidenceFailure,
+      modelClaimCount: Array.isArray(claimEvidence) ? claimEvidence.length : null,
+      modelClaimSchemaValid: validateClaimEvidence(claimEvidence, sourceCount),
+      citedStatementCounts: Object.fromEntries(
+        ["internalReport", "visitorAnswer", "expandedAnswer"].map((section) => [
+          section,
+          splitCitedStatements(sections[section]).length
+        ])
+      ),
+      reconstruction: reconstructionDiagnostics
+    });
     throw new ResearchSynthesisError(
       "El índice editorial no cumple la correspondencia exigida con el texto y sus fuentes.",
       "INVALID_RESEARCH_OUTPUT",
