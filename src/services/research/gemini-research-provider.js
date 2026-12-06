@@ -116,7 +116,7 @@ function isExcludedResearchSource(source) {
   let hostname;
   try {
     const parsed = new URL(source && source.url);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return true;
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) return true;
     hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return true;
@@ -132,8 +132,12 @@ function isOffTopicConstructionResult(source) {
   const content = String(source && source.content || "").normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const combined = title + " " + content;
-  const hasOffTopicSignal = OFF_TOPIC_CONSTRUCTION_TERMS.some((term) => combined.includes(term));
+  const hasOffTopicTitleSignal = OFF_TOPIC_CONSTRUCTION_TERMS.some((term) => title.includes(term));
+  const hasOffTopicSignal = hasOffTopicTitleSignal ||
+    OFF_TOPIC_CONSTRUCTION_TERMS.some((term) => combined.includes(term));
   if (!hasOffTopicSignal) return false;
+  const hasConstructionTitleContext = CONSTRUCTION_CONTEXT_TERMS.some((term) => title.includes(term));
+  if (hasOffTopicTitleSignal && !hasConstructionTitleContext) return true;
   const hasConstructionContext = CONSTRUCTION_CONTEXT_TERMS.some((term) => combined.includes(term));
   return !hasConstructionContext;
 }
