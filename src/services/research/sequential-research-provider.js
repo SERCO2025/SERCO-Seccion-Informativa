@@ -4,7 +4,8 @@ const {
   buildContextualSearchQuery,
   selectUsableResearchResults,
   validateClaimEvidence,
-  isGenericVarillasQuery
+  isGenericVarillasQuery,
+  getResearchSourceQuality
 } = require("./gemini-research-provider");
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models/";
@@ -33,6 +34,7 @@ function buildResearchPrompt(query, sources) {
     "Título: " + source.title,
     "URL: " + source.url,
     source.publishedDate ? "Fecha: " + source.publishedDate : "",
+    "Clasificación preliminar del dominio: " + (source.sourceQuality && source.sourceQuality.label || "Fuente general; autoridad no verificada") + " (no equivale a verificación de calidad).",
     "Puntuación Tavily (solo señal auxiliar): " + (source.score === null ? "no disponible" : source.score),
     "Extracto de búsqueda: " + source.excerpt,
     source.extractedContent ? "Contenido extraído de la página: " + source.extractedContent : "Contenido completo de la página no disponible; utiliza únicamente el extracto de búsqueda."
@@ -585,6 +587,7 @@ function createSequentialResearchProvider(options = {}) {
           title: source.title.trim(),
           publishedDate: source.publishedDate || null,
           score: typeof source.score === "number" && Number.isFinite(source.score) ? source.score : null,
+          sourceQuality: getResearchSourceQuality(source),
           excerpt: searchExcerpt,
           extractedContent: extractedContent.slice(0, 12000),
           evidenceText: (extractedContent || searchExcerpt).slice(0, 12000),
