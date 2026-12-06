@@ -161,18 +161,18 @@ function rebuildClaimEvidenceFromCitations(sections) {
 function retainCitedResearchStatements(value) {
   const retainedLines = [];
   let removedStatementCount = 0;
-  for (const line of String(value || "").split(/\\r?\\n/)) {
-    if (!line.trim() || /^\\s{0,3}#{1,6}\\s/.test(line)) {
+  for (const line of String(value || "").split(/\r?\n/)) {
+    if (!line.trim() || /^\s{0,3}#{1,6}\s/.test(line)) {
       retainedLines.push(line);
       continue;
     }
     const statements = splitResearchLine(line);
-    const cited = statements.filter((statement) => /\\[\\d+\\]/.test(statement));
+    const cited = statements.filter((statement) => /\[\d+\]/.test(statement));
     removedStatementCount += statements.length - cited.length;
     if (cited.length) retainedLines.push(cited.join(" "));
   }
   return {
-    value: retainedLines.join("\\n").trim(),
+    value: retainedLines.join("\n").trim(),
     removedStatementCount
   };
 }
