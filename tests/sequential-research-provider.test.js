@@ -726,3 +726,34 @@ test("no exige una afirmación sustantiva para una referencia aislada", () => {
   });
   assert.doesNotThrow(() => parseResearchOutput(raw, 1));
 });
+
+test("recupera la síntesis descartando únicamente oraciones públicas sin cita", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe documental con referencia [1].",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "La trabe recibe cargas de losas y techos [1]. Una afirmación adicional llegó sin referencia.",
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe documental con referencia [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "La trabe recibe cargas de losas y techos [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.expandedAnswer, "La trabe recibe cargas de losas y techos [1].");
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.ok(parsed.claimEvidence.every((item) => item.assessment === "uncertain"));
+});
+
+test("no recupera la síntesis si una respuesta pública queda sin afirmaciones citadas", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe documental con referencia [1].",
+    visitorAnswer: "La respuesta llegó sin una cita verificable.",
+    expandedAnswer: "Explicación ampliada [1].",
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe documental con referencia [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "La respuesta llegó sin una cita verificable.", assessment: "uncertain", sourceIds: [] },
+      { section: "expandedAnswer", claim: "Explicación ampliada [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
+});
