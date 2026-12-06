@@ -200,7 +200,7 @@ function parseResearchOutput(raw, sourceCount) {
     throw new ResearchSynthesisError("Falta una de las secciones requeridas.", "INVALID_RESEARCH_OUTPUT", "MISSING_REQUIRED_SECTION");
   }
 
-  const sections = { internalReport, visitorAnswer, expandedAnswer };
+  let sections = { internalReport, visitorAnswer, expandedAnswer };
   let effectiveClaimEvidence = claimEvidence;
   let claimEvidenceMethod = "model_self_assessment_not_independent_verification";
   let evidenceFailure = diagnoseClaimEvidenceAgainstSections(effectiveClaimEvidence, sections, sourceCount);
