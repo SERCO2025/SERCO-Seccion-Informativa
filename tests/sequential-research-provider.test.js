@@ -276,6 +276,43 @@ test("rechaza un índice editorial inválido", () => {
   }), 1), { code: "INVALID_RESEARCH_OUTPUT" });
 });
 
+test("acepta más de 60 afirmaciones dentro del límite editorial de 180", () => {
+  const statements = Array.from(
+    { length: 61 },
+    (_, index) => "Afirmación documental número " + (index + 1) + " respaldada por la fuente [1]."
+  );
+  const internalReport = statements.join(" ");
+  const visitorAnswer = "La respuesta inicial está respaldada por la fuente [1].";
+  const expandedAnswer = "La explicación ampliada está respaldada por la fuente [1].";
+  const claimEvidence = [
+    ...statements.map((claim) => ({
+      section: "internalReport",
+      claim,
+      assessment: "supported",
+      sourceIds: [1]
+    })),
+    {
+      section: "visitorAnswer",
+      claim: visitorAnswer,
+      assessment: "supported",
+      sourceIds: [1]
+    },
+    {
+      section: "expandedAnswer",
+      claim: expandedAnswer,
+      assessment: "supported",
+      sourceIds: [1]
+    }
+  ];
+  const parsed = parseResearchOutput(JSON.stringify({
+    internalReport,
+    visitorAnswer,
+    expandedAnswer,
+    claimEvidence
+  }), 1);
+  assert.equal(parsed.claimEvidence.length, 63);
+});
+
 test("acepta un índice editorial que coincide literalmente con las tres secciones", () => {
   const parsed = parseResearchOutput(rawResult, 1);
   assert.equal(parsed.claimEvidence.length, 3);
