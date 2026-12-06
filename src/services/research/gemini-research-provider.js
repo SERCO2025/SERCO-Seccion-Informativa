@@ -67,15 +67,14 @@ function collectOutputText(response) {
 }
 
 function buildContextualSearchQuery(query) {
-  const normalized = query.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-  if (/\\b(trabes?|vigas?)\\b/.test(normalized)) {
+  const normalized = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\b(trabes?|vigas?)\b/.test(normalized)) {
     return [
       query,
       "Contexto exclusivo de construcción, arquitectura e ingeniería civil: elemento estructural horizontal, apoyos, transmisión de cargas, materiales y sistemas estructurales.",
       "Descarta acepciones de publicidad, banners, marketing y páginas web; prioriza fuentes técnicas, académicas, normativas y fabricantes especializados."
     ].join(" ");
   }
-  const normalized = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (/\bdeslind(?:e|es)\b/.test(normalized)) {
     return [
       query,
@@ -118,7 +117,7 @@ function isExcludedResearchSource(source) {
   try {
     const parsed = new URL(source && source.url);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password) return true;
-    hostname = parsed.hostname.toLowerCase().replace(/^www\\./, "");
+    hostname = parsed.hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return true;
   }
@@ -129,9 +128,9 @@ function isExcludedResearchSource(source) {
 
 function isOffTopicConstructionResult(source) {
   const title = String(source && source.title || "").normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const content = String(source && source.content || "").normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const combined = title + " " + content;
   const hasOffTopicSignal = OFF_TOPIC_CONSTRUCTION_TERMS.some((term) => combined.includes(term));
   if (!hasOffTopicSignal) return false;
