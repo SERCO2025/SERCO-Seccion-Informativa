@@ -158,6 +158,25 @@ function rebuildClaimEvidenceFromCitations(sections) {
   };
 }
 
+function retainCitedResearchStatements(value) {
+  const retainedLines = [];
+  let removedStatementCount = 0;
+  for (const line of String(value || "").split(/\\r?\\n/)) {
+    if (!line.trim() || /^\\s{0,3}#{1,6}\\s/.test(line)) {
+      retainedLines.push(line);
+      continue;
+    }
+    const statements = splitResearchLine(line);
+    const cited = statements.filter((statement) => /\\[\\d+\\]/.test(statement));
+    removedStatementCount += statements.length - cited.length;
+    if (cited.length) retainedLines.push(cited.join(" "));
+  }
+  return {
+    value: retainedLines.join("\\n").trim(),
+    removedStatementCount
+  };
+}
+
 function parseResearchOutput(raw, sourceCount) {
   if (typeof raw !== "string" || !raw.trim()) {
     throw new ResearchSynthesisError("El proveedor no devolvió contenido.", "INVALID_RESEARCH_OUTPUT", "EMPTY_OUTPUT");
@@ -185,6 +204,20 @@ function parseResearchOutput(raw, sourceCount) {
   let effectiveClaimEvidence = claimEvidence;
   let claimEvidenceMethod = "model_self_assessment_not_independent_verification";
   let evidenceFailure = diagnoseClaimEvidenceAgainstSections(effectiveClaimEvidence, sections, sourceCount);
+  let removedUncitedStatementCount = 0;
+
+  // Si el índice del modelo no coincide con el texto, conservar únicamente
+  // oraciones citadas en las respuestas públicas antes de reconstruirlo.
+  // Nunca se publica una oración factual que haya llegado sin referencia.
+  if (evidenceFailure === "EVIDENCE_CLAIM_NOT_FOUND") {
+    const visitor = retainCitedResearchStatements(visitorAnswer);
+    const expanded = retainCitedResearchStatements(expandedAnswer);
+    visitorAnswer = visitor.value;
+    expandedAnswer = expanded.value;
+    removedUncitedStatementCount = visitor.removedStatementCount + expanded.removedStatementCount;
+    sections.visitorAnswer = visitorAnswer;
+    sections.expandedAnswer = expandedAnswer;
+  }
 
   // Si el modelo parafrasea el campo claim y rompe la coincidencia literal,
   // reconstruir el índice desde las oraciones realmente citadas. No se
@@ -197,7 +230,8 @@ function parseResearchOutput(raw, sourceCount) {
       failure: reconstruction.failure,
       statementCounts: reconstruction.statementCounts,
       reconstructedClaimCount: reconstruction.reconstructedClaimCount,
-      rejectedStatementLength: reconstruction.rejectedStatementLength
+      rejectedStatementLength: reconstruction.rejectedStatementLength,
+      removedUncitedStatementCount
     };
     if (rebuilt) {
       const rebuiltFailure = diagnoseClaimEvidenceAgainstSections(rebuilt, sections, sourceCount);
