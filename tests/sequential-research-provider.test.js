@@ -315,6 +315,13 @@ test("acepta más de 60 afirmaciones dentro del límite editorial de 180", () =>
 });
 
 
+test("el prompt evita generalizar la diferencia entre trabe y viga y usa terminología mexicana", () => {
+  const prompt = buildResearchPrompt("¿Qué es una trabe?", []);
+  assert.match(prompt.system, /no afirmes que una trabe siempre es primaria y una viga siempre secundaria/);
+  assert.match(prompt.system, /La función y la denominación dependen del sistema estructural/);
+  assert.match(prompt.system, /utiliza preferentemente el término concreto/);
+});
+
 test("el prompt exige referencias en todas las oraciones de las respuestas al visitante", () => {
   const prompt = buildResearchPrompt("¿Qué es una trabe?", []);
   assert.match(prompt.system, /Cada oración completa de la respuesta debe terminar con una o más referencias/);
