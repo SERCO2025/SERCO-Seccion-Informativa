@@ -426,3 +426,44 @@ test("rechaza referencias que no corresponden a ninguna fuente recuperada", asyn
   assert.equal(result.sources.length, 1);
   assert.match(result.visitorAnswer, /búsqueda en Internet sí se realizó/);
 });
+
+
+test("contextualiza trabes y vigas exclusivamente en construcción", () => {
+  const contextual = buildContextualSearchQuery("¿Qué es una trabe?");
+  assert.match(contextual, /ingeniería civil/);
+  assert.match(contextual, /Descarta acepciones de publicidad/);
+});
+
+test("excluye resultados de publicidad y redes sociales de una consulta de construcción", () => {
+  const selected = selectUsableResearchResults([
+    {
+      url: "https://www.tiktok.com/@ejemplo/video/123",
+      title: "Qué es una trabe y cómo se arma en construcción",
+      content: "Explicación de una trabe de concreto armado y su función estructural."
+    },
+    {
+      url: "https://www.facebook.com/grupo/posts/123",
+      title: "Qué es una trabe en una obra",
+      content: "Publicación sobre elementos estructurales."
+    },
+    {
+      url: "https://dcinl.com/que-es-un-trabe-en-publicidad",
+      title: "Qué es un trabe en publicidad: significado y ejemplos",
+      content: "Un banner o anuncio ubicado en una página web para captar atención."
+    },
+    {
+      url: "https://www.cemix.com/trabe-de-concreto",
+      title: "Trabe de concreto: qué es, tipos y para qué sirve",
+      content: "En construcción, una trabe de concreto armado es un elemento estructural que transmite cargas hacia columnas y apoyos."
+    },
+    {
+      url: "https://aceroscrea.com/blog/como-hacer-una-trabe-de-concreto-armado",
+      title: "Trabe de concreto: cómo hacer el armado",
+      content: "Procedimiento técnico de armado, acero de refuerzo, estribos y concreto para una trabe estructural."
+    }
+  ], "¿Qué es una trabe?");
+  assert.deepEqual(selected.map((source) => source.url), [
+    "https://www.cemix.com/trabe-de-concreto",
+    "https://aceroscrea.com/blog/como-hacer-una-trabe-de-concreto-armado"
+  ]);
+});
