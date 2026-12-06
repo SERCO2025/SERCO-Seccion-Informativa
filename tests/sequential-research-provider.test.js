@@ -735,7 +735,7 @@ test("recupera la síntesis descartando únicamente oraciones públicas sin cita
     claimEvidence: [
       { section: "internalReport", claim: "Informe documental con referencia [1].", assessment: "supported", sourceIds: [1] },
       { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
-      { section: "expandedAnswer", claim: "La trabe recibe cargas de losas y techos [1].", assessment: "supported", sourceIds: [1] }
+      { section: "expandedAnswer", claim: "La trabe recibe cargas de losas [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
   const parsed = parseResearchOutput(raw, 1);
