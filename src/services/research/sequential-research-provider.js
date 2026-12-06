@@ -193,8 +193,8 @@ function parseResearchOutput(raw, sourceCount) {
   }
 
   const internalReport = typeof parsed.internalReport === "string" ? parsed.internalReport.trim() : "";
-  const visitorAnswer = typeof parsed.visitorAnswer === "string" ? parsed.visitorAnswer.trim() : "";
-  const expandedAnswer = typeof parsed.expandedAnswer === "string" ? parsed.expandedAnswer.trim() : "";
+  let visitorAnswer = typeof parsed.visitorAnswer === "string" ? parsed.visitorAnswer.trim() : "";
+  let expandedAnswer = typeof parsed.expandedAnswer === "string" ? parsed.expandedAnswer.trim() : "";
   const claimEvidence = parsed.claimEvidence;
   if (!internalReport || !visitorAnswer || !expandedAnswer) {
     throw new ResearchSynthesisError("Falta una de las secciones requeridas.", "INVALID_RESEARCH_OUTPUT", "MISSING_REQUIRED_SECTION");
