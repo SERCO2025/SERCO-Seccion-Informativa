@@ -498,6 +498,50 @@ test("prioriza fuentes institucionales y técnicas sobre fuentes generales aunqu
   assert.equal(getResearchSourceQuality(selected[2]).category, "general_unverified");
 });
 
+test("distribuye las fuentes entre dominios y conserva prioridad por nivel de autoridad", () => {
+  const selected = selectUsableResearchResults([
+    { url: "https://a.gob.mx/1", title: "Institucional 1", content: "Contenido técnico", score: 0.99 },
+    { url: "https://b.gob.mx/1", title: "Institucional 2", content: "Contenido técnico", score: 0.98 },
+    { url: "https://c.gob.mx/1", title: "Institucional 3", content: "Contenido técnico", score: 0.97 },
+    { url: "https://d.gob.mx/1", title: "Institucional 4", content: "Contenido técnico", score: 0.96 },
+    { url: "https://www.astm.org/standard", title: "Norma técnica", content: "Contenido técnico", score: 0.95 },
+    { url: "https://www.cemex.com/technical", title: "Industria especializada", content: "Contenido técnico", score: 0.94 }
+  ]);
+  assert.equal(selected.length, 6);
+  assert.equal(selected[0].url, "https://a.gob.mx/1");
+  assert.equal(selected[1].url, "https://b.gob.mx/1");
+  assert.ok(selected.some((source) => source.url === "https://www.astm.org/standard"));
+  assert.ok(selected.some((source) => source.url === "https://www.cemex.com/technical"));
+});
+
+test("limita a dos fuentes por dominio en la primera pasada y completa si faltan alternativas", () => {
+  const sources = Array.from({ length: 8 }, (_, index) => ({
+    url: "https://docs.example.com/" + index,
+    title: "Documento " + index,
+    content: "Contenido técnico " + index,
+    score: 1 - index / 10
+  }));
+  const selected = selectUsableResearchResults(sources);
+  assert.equal(selected.length, 8);
+  assert.deepEqual(selected.map((source) => source.url), sources.map((source) => source.url));
+});
+
+test("agrupa subdominios de una misma entidad y no confunde instituciones distintas bajo edu.mx", () => {
+  const selected = selectUsableResearchResults([
+    { url: "https://www.unam.edu.mx/a", title: "UNAM A", content: "Contenido" , score: 0.99 },
+    { url: "https://biblioteca.unam.edu.mx/b", title: "UNAM B", content: "Contenido", score: 0.98 },
+    { url: "https://www.ipn.edu.mx/c", title: "IPN", content: "Contenido", score: 0.97 },
+    { url: "https://www.uanl.edu.mx/d", title: "UANL", content: "Contenido", score: 0.96 }
+  ]);
+  assert.equal(selected.length, 4);
+  assert.deepEqual(selected.map((source) => source.url), [
+    "https://www.unam.edu.mx/a",
+    "https://www.ipn.edu.mx/c",
+    "https://www.uanl.edu.mx/d",
+    "https://biblioteca.unam.edu.mx/b"
+  ]);
+});
+
 test("normaliza www antes de clasificar dominios institucionales y normativos", () => {
   assert.equal(
     getResearchSourceQuality({ url: "https://www.gob.mx/documentos/estructuras" }).category,
