@@ -4,6 +4,7 @@ const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models
 const DEFAULT_MODEL = "gemini-3.8-flash";
 const MAX_QUERY_LENGTH = 2000;
 const MAX_SOURCE_COUNT = 8;
+const MAX_SOURCES_PER_DOMAIN = 2;
 const MAX_CLAIM_EVIDENCE_COUNT = 180;
 
 const EXCLUDED_RESEARCH_HOSTS = Object.freeze([
@@ -183,6 +184,30 @@ function getResearchSourceQuality(source) {
   return { tier: 1, label: "Fuente general; autoridad no verificada", category: "general_unverified" };
 }
 
+const COMPOUND_PUBLIC_SUFFIXES = Object.freeze([
+  "com.mx", "org.mx", "net.mx", "edu.mx", "gob.mx",
+  "co.uk", "org.uk", "ac.uk", "gov.uk",
+  "com.au", "org.au", "edu.au", "gov.au",
+  "co.nz", "org.nz", "ac.nz",
+  "co.jp", "ne.jp", "or.jp",
+  "co.in", "firm.in", "net.in", "org.in"
+]);
+
+function getResearchSourceDomain(source) {
+  try {
+    const hostname = new URL(source && source.url).hostname.toLowerCase().replace(/^www\\./, "");
+    const labels = hostname.split(".").filter(Boolean);
+    if (labels.length < 2) return hostname;
+    const compoundSuffix = COMPOUND_PUBLIC_SUFFIXES.find((suffix) =>
+      hostname === suffix || hostname.endsWith("." + suffix)
+    );
+    const suffixLabelCount = compoundSuffix ? compoundSuffix.split(".").length : 1;
+    return labels.slice(-(suffixLabelCount + 1)).join(".");
+  } catch {
+    return "";
+  }
+}
+
 function selectUsableResearchResults(results, query = "") {
   const excludeDowsing = isGenericVarillasQuery(query);
   const candidates = (Array.isArray(results) ? results : [])
@@ -205,8 +230,8 @@ function selectUsableResearchResults(results, query = "") {
     const scoreB = typeof b.source.score === "number" && Number.isFinite(b.source.score) ? b.source.score : -1;
     return scoreB - scoreA || a.index - b.index;
   });
-  const seen = new Set();
-  const selected = [];
+  const seenUrls = new Set();
+  const preparedCandidates = [];
   for (const candidate of candidates) {
     let canonicalUrl;
     try {
@@ -216,10 +241,32 @@ function selectUsableResearchResults(results, query = "") {
     } catch {
       continue;
     }
-    if (seen.has(canonicalUrl)) continue;
-    seen.add(canonicalUrl);
-    selected.push(candidate.source);
+    if (seenUrls.has(canonicalUrl)) continue;
+    seenUrls.add(canonicalUrl);
+    preparedCandidates.push({
+      source: candidate.source,
+      domain: getResearchSourceDomain(candidate.source)
+    });
+  }
+
+  const selected = [];
+  const selectedUrls = new Set();
+  const domainCounts = new Map();
+  for (const candidate of preparedCandidates) {
     if (selected.length >= MAX_SOURCE_COUNT) break;
+    const count = domainCounts.get(candidate.domain) || 0;
+    if (!candidate.domain || count >= MAX_SOURCES_PER_DOMAIN) continue;
+    selected.push(candidate.source);
+    selectedUrls.add(candidate.source.url);
+    domainCounts.set(candidate.domain, count + 1);
+  }
+
+  // Si no hay suficientes dominios independientes, completa con la evidencia restante.
+  for (const candidate of preparedCandidates) {
+    if (selected.length >= MAX_SOURCE_COUNT) break;
+    if (selectedUrls.has(candidate.source.url)) continue;
+    selected.push(candidate.source);
+    selectedUrls.add(candidate.source.url);
   }
   return selected;
 }
