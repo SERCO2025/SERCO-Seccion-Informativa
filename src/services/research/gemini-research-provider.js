@@ -195,7 +195,7 @@ const COMPOUND_PUBLIC_SUFFIXES = Object.freeze([
 
 function getResearchSourceDomain(source) {
   try {
-    const hostname = new URL(source && source.url).hostname.toLowerCase().replace(/^www\\./, "");
+    const hostname = new URL(source && source.url).hostname.toLowerCase().replace(/^www\./, "");
     const labels = hostname.split(".").filter(Boolean);
     if (labels.length < 2) return hostname;
     const compoundSuffix = COMPOUND_PUBLIC_SUFFIXES.find((suffix) =>
