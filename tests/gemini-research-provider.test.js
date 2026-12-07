@@ -536,9 +536,9 @@ test("agrupa subdominios de una misma entidad y no confunde instituciones distin
   assert.equal(selected.length, 4);
   assert.deepEqual(selected.map((source) => source.url), [
     "https://www.unam.edu.mx/a",
+    "https://biblioteca.unam.edu.mx/b",
     "https://www.ipn.edu.mx/c",
-    "https://www.uanl.edu.mx/d",
-    "https://biblioteca.unam.edu.mx/b"
+    "https://www.uanl.edu.mx/d"
   ]);
 });
 
