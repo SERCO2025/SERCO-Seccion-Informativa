@@ -498,6 +498,21 @@ test("prioriza fuentes institucionales y técnicas sobre fuentes generales aunqu
   assert.equal(getResearchSourceQuality(selected[2]).category, "general_unverified");
 });
 
+test("normaliza www antes de clasificar dominios institucionales y normativos", () => {
+  assert.equal(
+    getResearchSourceQuality({ url: "https://www.gob.mx/documentos/estructuras" }).category,
+    "institutional_academic"
+  );
+  assert.equal(
+    getResearchSourceQuality({ url: "https://www.astm.org/standards" }).category,
+    "technical_standards"
+  );
+  assert.equal(
+    getResearchSourceQuality({ url: "https://www.sub.unam.mx/ingenieria" }).category,
+    "institutional_academic"
+  );
+});
+
 test("clasifica organismos técnicos y no confunde clasificación de dominio con verificación de contenido", () => {
   assert.equal(
     getResearchSourceQuality({ url: "https://www.astm.org/standards" }).category,
