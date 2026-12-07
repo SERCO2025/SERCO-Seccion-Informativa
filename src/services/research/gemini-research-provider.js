@@ -167,7 +167,7 @@ function hostnameMatches(hostname, domains) {
 function getResearchSourceQuality(source) {
   let hostname = "";
   try {
-    hostname = new URL(source && source.url).hostname.toLowerCase().replace(/^www\\./, "");
+    hostname = new URL(source && source.url).hostname.toLowerCase().replace(/^www\./, "");
   } catch {
     return { tier: 0, label: "Dominio no identificado", category: "unclassified" };
   }
