@@ -68,6 +68,6 @@ test("no reconstruye si la respuesta ampliada se queda sin afirmaciones citadas"
 
   assert.throws(() => parseResearchOutput(raw, 1), {
     code: "INVALID_RESEARCH_OUTPUT",
-    subcode: "UNCOVERED_CITED_STATEMENT"
+    subcode: "UNCITED_EXPANDED_STATEMENT"
   });
 });
