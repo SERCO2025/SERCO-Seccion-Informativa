@@ -6,6 +6,7 @@ const {
   buildClaims,
   parseVerifierOutput,
   validateVerifierClaims,
+  buildVerifierPrompt,
   createClaimEvidenceVerifier
 } = require("../src/services/research/claim-evidence-verifier");
 
@@ -39,6 +40,18 @@ function supportedItems() {
     }
   ];
 }
+
+
+test("envía al verificador únicamente las fuentes citadas por las respuestas", () => {
+  const claims = answerClaims();
+  const prompt = buildVerifierPrompt("¿Qué es una trabe?", claims, [
+    ...sources,
+    { id: 2, title: "Fuente no citada", url: "https://example.org/otra", evidenceText: "Texto ajeno a las citas." }
+  ]);
+  const payload = JSON.parse(prompt.user);
+  assert.deepEqual(payload.sources.map((item) => item.sourceId), ["1"]);
+  assert.deepEqual(prompt.responseFormat, { type: "json_object" });
+});
 
 test("acepta todas las afirmaciones solo con citas textuales exactas", () => {
   const result = validateVerifierClaims(supportedItems(), answerClaims(), sources);
