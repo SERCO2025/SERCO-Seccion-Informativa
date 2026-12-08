@@ -140,7 +140,7 @@ test("rechaza JSON inválido y estructura raíz incorrecta", () => {
 
 test("rechaza propiedades adicionales en el JSON del verificador", () => {
   assert.throws(
-    () => parseVerifierOutput("{\\"claims\\":[],\\"extra\\":true}"),
+    () => parseVerifierOutput(JSON.stringify({ claims: [], extra: true })),
     /VERIFIER_INVALID_SCHEMA/
   );
   const items = supportedItems();
