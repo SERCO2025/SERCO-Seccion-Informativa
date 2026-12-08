@@ -138,9 +138,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         query: result.query,
         focus: result.query
       });
-      const internalReport = completed
+      const internalReport = result.status === "completed"
         ? String(result.internalReport || "")
-        : buildPartialResearchReport({ ...result, status: verificationStatus });
+        : buildPartialResearchReport(result);
 
       console.info("[research:persistence] report_ready", {
         sourceCount: sources.length,
@@ -206,7 +206,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               model: result.model || null,
               research_date: researchDate,
               external_research: true,
-              research_status: completed ? "completed" : "sources_only",
+              research_status: verificationStatus,
               synthesis_completed: completed,
               independent_verification_passed: completed,
               source_count: sources.length,
