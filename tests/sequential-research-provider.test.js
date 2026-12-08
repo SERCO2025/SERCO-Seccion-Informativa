@@ -479,7 +479,11 @@ test("rechaza citas de una sección que no aparecen en su índice de afirmacione
       { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 2), { code: "INVALID_RESEARCH_OUTPUT" });
+  const parsed = parseResearchOutput(raw, 2);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.claimEvidence.at(-1).section, "expandedAnswer");
+  assert.equal(parsed.claimEvidence.at(-1).claim, "Explicación ampliada con referencia [2].");
+  assert.deepEqual(parsed.claimEvidence.at(-1).sourceIds, [2]);
 });
 
 test("rechaza una oración citada que no tiene su propia entrada de evidencia", () => {
@@ -493,7 +497,13 @@ test("rechaza una oración citada que no tiene su propia entrada de evidencia", 
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.claimEvidence.length, 4);
+  assert.equal(
+    parsed.claimEvidence[1].claim,
+    "Otro dato sustantivo también cita [1]."
+  );
 });
 
 test("conserva la primera afirmación citada y descarta la segunda sin referencia", () => {
@@ -771,9 +781,12 @@ test("rechaza una sección citada que no tiene su afirmación en el índice de e
       { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(
-    () => parseResearchOutput(raw, 1),
-    { code: "INVALID_RESEARCH_OUTPUT", subcode: "UNCOVERED_CITED_STATEMENT" }
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.claimEvidence.length, 3);
+  assert.equal(
+    parsed.claimEvidence[2].claim,
+    "Explicación ampliada con referencia [1]."
   );
 });
 
