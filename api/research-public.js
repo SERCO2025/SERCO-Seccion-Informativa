@@ -42,6 +42,14 @@ function summaryFromReport(report, query) {
   return summary.length >= 30 ? summary : ("Investigación documental sobre " + query + ". " + plain).slice(0, 650);
 }
 
+function sanitizeDiagnosticMessage(error) {
+  return String(error && error.message || "")
+    .replace(/https?:\\/\\/\\S+/gi, "[url]")
+    .replace(/\\bBearer\\s+[^\\s,;]+/gi, "Bearer [redacted]")
+    .replace(/(service[_-]?role|secret|api[_-]?key|token)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[redacted]")
+    .slice(0, 500);
+}
+
 function buildPartialResearchReport(result) {
   const lines = [
     "# Expediente parcial de investigación",
@@ -138,6 +146,21 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       if (verification.passed === true && !verificationIsIndependent) {
         verification = { ...verification, passed: false, code: "VERIFIER_NOT_INDEPENDENT" };
       }
+      console.info("[research:verification] completed", {
+        passed: verificationIsIndependent,
+        code: verification.code || null,
+        provider: verification.provider || null,
+        model: verification.model || null,
+        method: verification.method || null,
+        errorCode: verification.errorCode || null,
+        attempts: Array.isArray(verification.attempts)
+          ? verification.attempts.map((attempt) => ({
+            provider: attempt && attempt.provider || null,
+            model: attempt && attempt.model || null,
+            code: attempt && attempt.code || null
+          }))
+          : []
+      });
       const completed = result.status === "completed" && verificationIsIndependent;
       const verificationStatus = completed ? "completed" : result.status === "completed" ? "verification_failed" : "sources_only";
       const sources = mapResearchSources(result.sources);
@@ -295,7 +318,8 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       } catch (error) {
         console.error("[research:persistence] save_failed", {
           name: error && error.name,
-          code: error && error.code
+          code: error && error.code,
+          message: sanitizeDiagnosticMessage(error)
         });
         return {
           ...result,
