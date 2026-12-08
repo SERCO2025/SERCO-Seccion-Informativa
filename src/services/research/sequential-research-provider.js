@@ -492,7 +492,7 @@ function createProviderAdapters(options = {}) {
           temperature: 0.2,
           reasoning_effort: "low",
           max_completion_tokens: 12000,
-          response_format: {
+          response_format: prompt.responseFormat || {
             type: "json_schema",
             json_schema: {
               name: "serco_research",
