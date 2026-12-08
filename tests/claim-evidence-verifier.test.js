@@ -57,12 +57,14 @@ test("envía al verificador únicamente las fuentes citadas por las respuestas",
 
 test("no acepta citas de fuentes que la respuesta no citó", async () => {
   let promptSources;
+  let providerCalled = false;
   const verifier = createClaimEvidenceVerifier({
     providers: [{
       provider: "groq",
       model: "groq-test",
       configured: true,
       async generate(prompt) {
+        providerCalled = true;
         promptSources = JSON.parse(prompt.user).sources;
         return {
           raw: JSON.stringify({
@@ -84,9 +86,10 @@ test("no acepta citas de fuentes que la respuesta no citó", async () => {
     expandedAnswer: "Otra explicación sin cita.",
     sources
   });
-  assert.deepEqual(promptSources, []);
+  assert.equal(providerCalled, false);
+  assert.equal(promptSources, undefined);
   assert.equal(result.passed, false);
-  assert.equal(result.code, "VERIFIER_QUOTE_NOT_FOUND");
+  assert.equal(result.code, "VERIFIER_NO_CITED_SOURCES");
 });
 
 test("acepta todas las afirmaciones solo con citas textuales exactas", () => {
