@@ -329,7 +329,7 @@ test("el prompt exige referencias en todas las oraciones de las respuestas al vi
   assert.match(prompt.system, /No incluyas frases de transición, comentarios editoriales ni texto de relleno sin referencia/);
 });
 
-test("rechaza aclaraciones sin cita en la respuesta ampliada", () => {
+test("conserva la explicación ampliada citada y descarta la aclaración sin referencia", () => {
   const raw = JSON.stringify({
     internalReport: "Informe técnico con referencia [1].",
     visitorAnswer: "La respuesta técnica está respaldada por la fuente [1].",
@@ -340,10 +340,9 @@ test("rechaza aclaraciones sin cita en la respuesta ampliada", () => {
       { section: "expandedAnswer", claim: "La explicación técnica está respaldada por la fuente [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 1), {
-    code: "INVALID_RESEARCH_OUTPUT",
-    subcode: "UNCITED_EXPANDED_STATEMENT"
-  });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.expandedAnswer, "La explicación técnica está respaldada por la fuente [1].");
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
 });
 
 test("conserva las oraciones citadas cuando la respuesta ampliada incluye una oración sin referencia", () => {
@@ -495,7 +494,7 @@ test("rechaza una oración citada que no tiene su propia entrada de evidencia", 
   assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
 });
 
-test("rechaza una segunda afirmación sin cita en la respuesta inicial", () => {
+test("conserva la primera afirmación citada y descarta la segunda sin referencia", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
     visitorAnswer: "La primera afirmación está respaldada [1]. La segunda afirmación carece de referencia.",
@@ -506,10 +505,11 @@ test("rechaza una segunda afirmación sin cita en la respuesta inicial", () => {
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.visitorAnswer, "La primera afirmación está respaldada [1].");
 });
 
-test("rechaza una afirmación sin cita en la explicación ampliada", () => {
+test("conserva la afirmación citada de la explicación y descarta el dato sin referencia", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
     visitorAnswer: "Respuesta inicial sustentada en la fuente [1].",
@@ -520,10 +520,11 @@ test("rechaza una afirmación sin cita en la explicación ampliada", () => {
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.expandedAnswer, "Explicación ampliada con referencia [1].");
 });
 
-test("rechaza una afirmación sin cita cuando la oración comienza en minúscula", () => {
+test("descarta también afirmaciones sin cita que comienzan en minúscula", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
     visitorAnswer: "La primera afirmación está respaldada [1]. además, se agrega un dato factual sin referencia.",
@@ -534,7 +535,8 @@ test("rechaza una afirmación sin cita cuando la oración comienza en minúscula
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.visitorAnswer, "La primera afirmación está respaldada [1].");
 });
 
 test("no confunde la abreviatura Dr. con el final de una oración", () => {
