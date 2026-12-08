@@ -74,8 +74,30 @@ function buildResearchPrompt(query, sources) {
   return { system, user };
 }
 
+function diagnoseClaimEvidenceSchema(value, sourceCount) {
+  if (!Array.isArray(value)) return "INVALID_EVIDENCE_SCHEMA_NOT_ARRAY";
+  if (value.length > 180) return "INVALID_EVIDENCE_SCHEMA_TOO_MANY_CLAIMS";
+  const allowedSections = new Set(["internalReport", "visitorAnswer", "expandedAnswer"]);
+  const allowedAssessments = new Set(["supported", "partial", "unsupported", "uncertain"]);
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return "INVALID_EVIDENCE_SCHEMA_ITEM_NOT_OBJECT";
+    if (!allowedSections.has(item.section)) return "INVALID_EVIDENCE_SCHEMA_INVALID_SECTION";
+    if (!allowedAssessments.has(item.assessment)) return "INVALID_EVIDENCE_SCHEMA_INVALID_ASSESSMENT";
+    if (typeof item.claim !== "string") return "INVALID_EVIDENCE_SCHEMA_CLAIM_NOT_STRING";
+    if (item.claim.trim().length < 12 || item.claim.trim().length > 2000) return "INVALID_EVIDENCE_SCHEMA_CLAIM_LENGTH";
+    if (!Array.isArray(item.sourceIds)) return "INVALID_EVIDENCE_SCHEMA_SOURCE_IDS_NOT_ARRAY";
+    if (item.sourceIds.length > sourceCount) return "INVALID_EVIDENCE_SCHEMA_TOO_MANY_SOURCE_IDS";
+    if (item.sourceIds.some((id) => !Number.isInteger(id) || id < 1 || id > sourceCount)) return "INVALID_EVIDENCE_SCHEMA_SOURCE_ID_OUT_OF_RANGE";
+    if (new Set(item.sourceIds).size !== item.sourceIds.length) return "INVALID_EVIDENCE_SCHEMA_DUPLICATE_SOURCE_ID";
+    if (["supported", "partial"].includes(item.assessment) && item.sourceIds.length === 0) return "INVALID_EVIDENCE_SCHEMA_MISSING_SOURCE_ID";
+    if (item.assessment === "unsupported" && item.sourceIds.length !== 0) return "INVALID_EVIDENCE_SCHEMA_UNSUPPORTED_HAS_SOURCE_ID";
+  }
+  return null;
+}
+
 function diagnoseClaimEvidenceAgainstSections(value, sections, sourceCount) {
-  if (!validateClaimEvidence(value, sourceCount)) return "INVALID_EVIDENCE_SCHEMA";
+  const schemaFailure = diagnoseClaimEvidenceSchema(value, sourceCount);
+  if (schemaFailure) return schemaFailure;
   if (value.length === 0) return "EMPTY_EVIDENCE_INDEX";
 
   const sectionNames = ["internalReport", "visitorAnswer", "expandedAnswer"];
@@ -336,9 +358,6 @@ function validateClaimEvidenceAgainstSections(value, sections, sourceCount) {
   if (!validateClaimEvidence(value, sourceCount) || value.length === 0) return false;
 
   const sectionNames = ["internalReport", "visitorAnswer", "expandedAnswer"];
-  for (const sectionName of sectionNames) {
-    if (!value.some((item) => item.section === sectionName)) return false;
-  }
 
   for (const item of value) {
     const sectionText = normalizeEvidenceText(sections && sections[item.section]);
@@ -738,6 +757,7 @@ module.exports = {
   DEFAULT_MODELS,
   ResearchSynthesisError,
   buildResearchPrompt,
+  diagnoseClaimEvidenceSchema,
   parseResearchOutput,
   validateClaimEvidenceAgainstSections,
   createProviderAdapters,
