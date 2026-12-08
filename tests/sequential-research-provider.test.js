@@ -346,6 +346,41 @@ test("rechaza aclaraciones sin cita en la respuesta ampliada", () => {
   });
 });
 
+test("conserva las oraciones citadas cuando la respuesta ampliada incluye una oración sin referencia", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe técnico respaldado por la fuente [1].",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1]. Esta frase adicional no tiene referencia.",
+    expandedAnswer: "La función depende del sistema estructural [1]. Esta aclaración adicional carece de cita.",
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe técnico respaldado por la fuente [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "La función depende del sistema estructural [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.visitorAnswer, "Una trabe transmite cargas hacia sus apoyos [1].");
+  assert.equal(parsed.expandedAnswer, "La función depende del sistema estructural [1].");
+  assert.deepEqual(parsed.claimEvidence.map((item) => item.assessment), ["uncertain", "uncertain", "uncertain"]);
+});
+
+test("rechaza la respuesta ampliada si al retirar oraciones sin cita ya no queda contenido citado", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe técnico respaldado por la fuente [1].",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Esta explicación adicional carece de cita.",
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe técnico respaldado por la fuente [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "Esta explicación adicional carece de cita.", assessment: "uncertain", sourceIds: [] }
+    ]
+  });
+  assert.throws(() => parseResearchOutput(raw, 1), {
+    code: "INVALID_RESEARCH_OUTPUT",
+    subcode: "UNCITED_EXPANDED_STATEMENT"
+  });
+});
+
 test("acepta un índice editorial que coincide literalmente con las tres secciones", () => {
   const parsed = parseResearchOutput(rawResult, 1);
   assert.equal(parsed.claimEvidence.length, 3);
