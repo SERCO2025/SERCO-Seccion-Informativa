@@ -718,18 +718,18 @@ test("clasifica con precisión los incumplimientos del esquema claimEvidence", (
     sourceIds: [1]
   };
   const cases = [
-    [{ ...validClaim, claim: "corto" }, "INVALID_EVIDENCE_SCHEMA_CLAIM_LENGTH"],
-    [{ ...validClaim, sourceIds: [] }, "INVALID_EVIDENCE_SCHEMA_MISSING_SOURCE_ID"],
-    [{ ...validClaim, sourceIds: [1, 1] }, "INVALID_EVIDENCE_SCHEMA_DUPLICATE_SOURCE_ID"],
-    [{ ...validClaim, sourceIds: [2] }, "INVALID_EVIDENCE_SCHEMA_SOURCE_ID_OUT_OF_RANGE"],
-    [{ ...validClaim, assessment: "unsupported" }, "INVALID_EVIDENCE_SCHEMA_UNSUPPORTED_HAS_SOURCE_ID"],
-    [{ ...validClaim, assessment: "unknown" }, "INVALID_EVIDENCE_SCHEMA_INVALID_ASSESSMENT"],
-    [{ ...validClaim, section: "other" }, "INVALID_EVIDENCE_SCHEMA_INVALID_SECTION"],
-    [{ ...validClaim, sourceIds: "1" }, "INVALID_EVIDENCE_SCHEMA_SOURCE_IDS_NOT_ARRAY"]
+    [{ ...validClaim, claim: "corto" }, "INVALID_EVIDENCE_SCHEMA_CLAIM_LENGTH", 1],
+    [{ ...validClaim, sourceIds: [] }, "INVALID_EVIDENCE_SCHEMA_MISSING_SOURCE_ID", 1],
+    [{ ...validClaim, sourceIds: [1, 1] }, "INVALID_EVIDENCE_SCHEMA_DUPLICATE_SOURCE_ID", 2],
+    [{ ...validClaim, sourceIds: [2] }, "INVALID_EVIDENCE_SCHEMA_SOURCE_ID_OUT_OF_RANGE", 1],
+    [{ ...validClaim, assessment: "unsupported" }, "INVALID_EVIDENCE_SCHEMA_UNSUPPORTED_HAS_SOURCE_ID", 1],
+    [{ ...validClaim, assessment: "unknown" }, "INVALID_EVIDENCE_SCHEMA_INVALID_ASSESSMENT", 1],
+    [{ ...validClaim, section: "other" }, "INVALID_EVIDENCE_SCHEMA_INVALID_SECTION", 1],
+    [{ ...validClaim, sourceIds: "1" }, "INVALID_EVIDENCE_SCHEMA_SOURCE_IDS_NOT_ARRAY", 1]
   ];
 
-  for (const [claim, expected] of cases) {
-    assert.equal(diagnoseClaimEvidenceSchema([claim], 1), expected);
+  for (const [claim, expected, sourceCount] of cases) {
+    assert.equal(diagnoseClaimEvidenceSchema([claim], sourceCount), expected);
   }
   assert.equal(diagnoseClaimEvidenceSchema("not-an-array", 1), "INVALID_EVIDENCE_SCHEMA_NOT_ARRAY");
 });
