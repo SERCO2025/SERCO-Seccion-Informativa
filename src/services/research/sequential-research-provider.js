@@ -208,8 +208,8 @@ function parseResearchOutput(raw, sourceCount) {
   let evidenceFailure = diagnoseClaimEvidenceAgainstSections(effectiveClaimEvidence, sections, sourceCount);
   let removedUncitedStatementCount = 0;
 
-  // Si el índice del modelo no coincide con el texto, conservar únicamente
-  // oraciones citadas en las respuestas públicas antes de reconstruirlo.
+  // Si el índice no coincide o hay oraciones públicas sin cita, conservar
+  // únicamente oraciones citadas antes de reconstruir el índice editorial.
   // Nunca se publica una oración factual que haya llegado sin referencia.
   const recoverableEvidenceFailures = new Set([
     "EVIDENCE_CLAIM_NOT_FOUND",
