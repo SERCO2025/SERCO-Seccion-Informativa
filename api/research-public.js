@@ -48,8 +48,10 @@ function buildPartialResearchReport(result) {
     "",
     "Consulta: " + result.query,
     "",
-    "Estado: Tavily recuperó fuentes, pero ninguno de los proveedores de síntesis completó una explicación validada.",
-    "Este expediente conserva la evidencia disponible y los intentos técnicos. No constituye una respuesta elaborada ni una publicación aprobada.",
+    result.status === "verification_failed"
+      ? "Estado: la síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas."
+      : "Estado: Tavily recuperó fuentes, pero ninguno de los proveedores de síntesis completó una explicación validada.",
+    "Este expediente conserva la evidencia disponible y los intentos técnicos. No constituye una respuesta aprobada ni habilitada para recuperación.",
     "",
     "## Fuentes recuperadas"
   ];
@@ -144,7 +146,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
 
       console.info("[research:persistence] report_ready", {
         sourceCount: sources.length,
-        status: completed ? "completed" : "sources_only"
+        status: verificationStatus
       });
 
       try {
@@ -263,7 +265,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
 
         console.info("[research:persistence] save_completed", {
           indexedChunks: saved.chunk_count,
-          researchStatus: completed ? "completed" : "sources_only"
+          researchStatus: verificationStatus
         });
 
         return {
