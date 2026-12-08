@@ -121,6 +121,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
     async research(input) {
       const result = await researchProvider.research(input);
       let verification = { passed: false, code: "NOT_VERIFIED", method: "independent_model_and_exact_quote_check", claims: [] };
+      const verificationStartedAt = Date.now();
       if (result.status === "completed" && verifier && typeof verifier.verify === "function") {
         try {
           verification = await verifier.verify({
@@ -153,11 +154,14 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         model: verification.model || null,
         method: verification.method || null,
         errorCode: verification.errorCode || null,
+        durationMs: Date.now() - verificationStartedAt,
+        providerDurationMs: Number.isFinite(verification.durationMs) ? verification.durationMs : null,
         attempts: Array.isArray(verification.attempts)
           ? verification.attempts.map((attempt) => ({
             provider: attempt && attempt.provider || null,
             model: attempt && attempt.model || null,
-            code: attempt && attempt.code || null
+            code: attempt && attempt.code || null,
+            durationMs: Number.isFinite(attempt && attempt.durationMs) ? attempt.durationMs : null
           }))
           : []
       });
