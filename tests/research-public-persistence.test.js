@@ -56,7 +56,10 @@ test("guarda las tres piezas, las evidencias y las fuentes de una síntesis comp
       document = input.document;
       return { saved: { article_id: "article-1", public_id: "public-1", version_number: 1 }, chunk_count: 2 };
     } },
-    { now: () => new Date("2026-11-25T12:00:00.000Z") }
+    {
+      now: () => new Date("2026-11-25T12:00:00.000Z"),
+      verifier: { async verify() { return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_model_and_exact_quote_check", claims: [] }; } }
+    }
   );
 
   const result = await provider.research({ query: "¿Qué es una trabe?" });
@@ -72,6 +75,8 @@ test("guarda las tres piezas, las evidencias y las fuentes de una síntesis comp
   assert.equal(document._research_private.internal_report, completedResult().internalReport);
   assert.match(document._research_private.internal_report_html, /INFORME INTERNO CONFIDENCIAL/);
   assert.equal(document._research_private.claim_evidence.length, 3);
+  assert.equal(document._research_private.verification.passed, true);
+  assert.equal(document._research_private.verification.provider, "groq");
   assert.equal(document._research_private.sources_snapshot[0].evidence_origin, "tavily_extract");
   assert.equal(document._research_private.research_metadata.media_candidates.length, 1);
   assert.equal(document._research_private.research_metadata.media_candidates[0].media_type, "image");
@@ -79,6 +84,37 @@ test("guarda las tres piezas, las evidencias y las fuentes de una síntesis comp
   assert.equal(document.sources[0].metadata.extracted_content, "Contenido extraído que amplía la descripción técnica.");
   assert.equal(document.editorial_metadata.synthesis_completed, true);
   assert.equal(Object.hasOwn(document.editorial_metadata, "claim_evidence_index"), false);
+});
+
+
+test("una síntesis sin verificación independiente se conserva solo en el expediente privado", async () => {
+  let document;
+  const provider = createPersistingResearchProvider(
+    { async research() { return completedResult(); } },
+    { async save(input) {
+      document = input.document;
+      return { saved: { article_id: "article-unverified", public_id: "public-unverified", version_number: 1 }, chunk_count: 1 };
+    } },
+    { verifier: { async verify() { return { passed: false, code: "VERIFIER_UNSUPPORTED_CLAIM", provider: "groq", model: "groq-test", claims: [] }; } } }
+  );
+
+  const result = await provider.research({ query: "¿Qué es una trabe?" });
+
+  assert.equal(result.status, "verification_failed");
+  assert.equal(result.verification.passed, false);
+  assert.equal(result.persistence, "saved_partial_for_review");
+  assert.equal(document.ai_retrieval_enabled, false);
+  assert.equal(Object.hasOwn(document, "visitorAnswer"), false);
+  assert.equal(Object.hasOwn(document, "expandedAnswer"), false);
+  assert.equal(document.editorial_metadata.synthesis_completed, false);
+  assert.equal(document.editorial_metadata.independent_verification_passed, false);
+  assert.equal(document.editorial_metadata.research_status, "verification_failed");
+  assert.equal(document._research_private.research_status, "verification_failed");
+  assert.equal(document._research_private.visitor_answer, completedResult().visitorAnswer);
+  assert.equal(document._research_private.expanded_answer, completedResult().expandedAnswer);
+  assert.equal(document._research_private.internal_report, completedResult().internalReport);
+  assert.equal(document._research_private.verification.passed, false);
+  assert.match(document.content_html, /no superó la verificación independiente/);
 });
 
 test("conserva las fuentes y los intentos cuando todos los proveedores de síntesis fallan", async () => {
