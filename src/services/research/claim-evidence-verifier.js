@@ -52,7 +52,8 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
       return { passed: false, code: "VERIFIER_CLAIM_ID_INVALID", claims: validated };
     }
     seen.add(item.claimId);
-    if (!ALLOWED_ASSESSMENTS.has(item.assessment) || !Array.isArray(item.evidence) || item.evidence.length === 0) {
+    if (!ALLOWED_ASSESSMENTS.has(item.assessment) || !Array.isArray(item.evidence) ||
+        (item.evidence.length === 0 && item.assessment !== "unverifiable")) {
       return { passed: false, code: "VERIFIER_CLAIM_ASSESSMENT_INVALID", claims: validated };
     }
     const evidence = [];
