@@ -154,7 +154,7 @@ function createClaimEvidenceVerifier(options = {}) {
           attempts.push({
             provider: provider.provider,
             model: provider.model || null,
-            code: typeof error.code === "string" ? error.code : (error.message || "VERIFIER_ERROR")
+            code: typeof error.code === "string" ? error.code : "VERIFIER_ERROR"
           });
         }
       }
