@@ -105,12 +105,26 @@ function createResearchHttpHandler(provider, options = {}) {
           });
         }
       }
-      console.info("[research:http] request_completed", { sourceCount: Array.isArray(result.sources) ? result.sources.length : 0, persistence: result.persistence || "unknown" });
+      const independentlyVerified = result.status === "completed" &&
+        result.verification && result.verification.passed === true;
+      const publicStatus = independentlyVerified
+        ? "completed"
+        : result.status === "completed" ? "verification_failed" : result.status;
+      console.info("[research:http] request_completed", {
+        sourceCount: Array.isArray(result.sources) ? result.sources.length : 0,
+        persistence: result.persistence || "unknown",
+        independentlyVerified
+      });
       return send(res, 200, {
-        status: result.status,
+        status: publicStatus,
         query: result.query,
-        visitorAnswer: result.visitorAnswer,
-        expandedAnswer: result.expandedAnswer,
+        ...(independentlyVerified ? {
+          visitorAnswer: result.visitorAnswer,
+          expandedAnswer: result.expandedAnswer
+        } : {}),
+        ...(publicStatus === "verification_failed" ? {
+          message: "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
+        } : {}),
         sources: Array.isArray(result.sources) ? result.sources.map((source) => ({
           id: source.id,
           url: source.url,
