@@ -125,6 +125,10 @@ function createClaimEvidenceVerifier(options = {}) {
       if (!claims.length || !String(input.visitorAnswer || "").trim() || !String(input.expandedAnswer || "").trim()) {
         return { passed: false, code: "VERIFIER_EMPTY_ANSWER", method: "independent_model_and_exact_quote_check", claims: [] };
       }
+      const verificationSources = selectCitedSources(claims, input.sources || []);
+      if (!verificationSources.length) {
+        return { passed: false, code: "VERIFIER_NO_CITED_SOURCES", method: "independent_model_and_exact_quote_check", claims: [] };
+      }
       const candidates = providers.filter((provider) =>
         provider && provider.configured && provider.provider !== input.answerProvider && typeof provider.generate === "function"
       );
@@ -135,7 +139,6 @@ function createClaimEvidenceVerifier(options = {}) {
       const attempts = [];
       for (const provider of candidates) {
         try {
-          const verificationSources = selectCitedSources(claims, input.sources || []);
           const prompt = buildVerifierPrompt(input.query, claims, verificationSources);
           const generated = await provider.generate(prompt, input.query, verificationSources);
           const parsed = parseVerifierOutput(generated && generated.raw);
