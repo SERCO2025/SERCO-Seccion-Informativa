@@ -92,6 +92,7 @@ function buildVerifierPrompt(query, claims, sources) {
     evidenceText: String(source.evidenceText || source.excerpt || "")
   }));
   return {
+    responseFormat: { type: "json_object" },
     system: [
       "Eres un verificador documental independiente de SERCO.",
       "Tu tarea es comprobar cada afirmación de las respuestas contra la evidencia textual proporcionada.",
