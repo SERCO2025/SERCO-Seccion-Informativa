@@ -132,7 +132,13 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           };
         }
       }
-      const completed = result.status === "completed" && verification.passed === true;
+      const verificationIsIndependent = verification.passed === true &&
+        typeof verification.provider === "string" && verification.provider !== result.answerProvider &&
+        verification.method === "independent_model_and_exact_quote_check";
+      if (verification.passed === true && !verificationIsIndependent) {
+        verification = { ...verification, passed: false, code: "VERIFIER_NOT_INDEPENDENT" };
+      }
+      const completed = result.status === "completed" && verificationIsIndependent;
       const verificationStatus = completed ? "completed" : result.status === "completed" ? "verification_failed" : "sources_only";
       const sources = mapResearchSources(result.sources);
       const mediaCandidates = discoverPublisherMediaCandidates(result.sources, {
@@ -217,7 +223,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             _research_private: {
               research_status: verificationStatus,
               verification: {
-                passed: verification.passed === true,
+                passed: verificationIsIndependent,
                 code: verification.code || null,
                 provider: verification.provider || null,
                 model: verification.model || null,
