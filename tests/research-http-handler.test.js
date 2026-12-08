@@ -41,7 +41,8 @@ test("envía consulta al proveedor y devuelve las respuestas pública y ampliada
       received = input;
       return {
         status: "completed",
-        verification: { passed: true },
+        answerProvider: "gemini",
+        verification: { passed: true, provider: "groq", method: "independent_model_and_exact_quote_check" },
         query: input.query,
         visitorAnswer: "Respuesta breve",
         expandedAnswer: "Respuesta ampliada",
@@ -69,7 +70,8 @@ test("no expone el contenido extraído interno de las páginas en la respuesta p
     async research(input) {
       return {
         status: "completed",
-        verification: { passed: true },
+        answerProvider: "gemini",
+        verification: { passed: true, provider: "groq", method: "independent_model_and_exact_quote_check" },
         query: input.query,
         visitorAnswer: "Respuesta breve",
         expandedAnswer: "Respuesta ampliada",
@@ -238,7 +240,8 @@ test("finaliza la reserva sin devolver cuota si la investigación se completó",
     async research(input) {
       return {
         status: "completed",
-        verification: { passed: true },
+        answerProvider: "gemini",
+        verification: { passed: true, provider: "groq", method: "independent_model_and_exact_quote_check" },
         query: input.query,
         visitorAnswer: "Respuesta",
         expandedAnswer: "Ampliación",
