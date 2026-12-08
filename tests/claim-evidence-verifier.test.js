@@ -1,0 +1,120 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  buildClaims,
+  parseVerifierOutput,
+  validateVerifierClaims,
+  createClaimEvidenceVerifier
+} = require("../src/services/research/claim-evidence-verifier");
+
+const sources = [{
+  id: 1,
+  title: "Manual estructural",
+  url: "https://example.org/estructura",
+  evidenceText: "Una trabe es un elemento estructural que transmite cargas hacia sus apoyos. Puede apoyarse en columnas o muros."
+}];
+
+function answerClaims() {
+  return buildClaims(
+    "Una trabe transmite cargas hacia sus apoyos [1].",
+    "Puede apoyarse en columnas o muros [1]."
+  );
+}
+
+function supportedItems() {
+  return [
+    {
+      claimId: "visitorAnswer:0",
+      assessment: "supported",
+      explanation: "La fuente lo indica expresamente.",
+      evidence: [{ sourceId: 1, quote: "transmite cargas hacia sus apoyos" }]
+    },
+    {
+      claimId: "expandedAnswer:0",
+      assessment: "supported",
+      explanation: "La fuente identifica ambos tipos de apoyo.",
+      evidence: [{ sourceId: "1", quote: "apoyarse en columnas o muros" }]
+    }
+  ];
+}
+
+test("acepta todas las afirmaciones solo con citas textuales exactas", () => {
+  const result = validateVerifierClaims(supportedItems(), answerClaims(), sources);
+  assert.equal(result.passed, true);
+  assert.equal(result.code, null);
+  assert.equal(result.claims.length, 2);
+});
+
+test("rechaza una cita que no existe literalmente en la evidencia", () => {
+  const items = supportedItems();
+  items[0].evidence[0].quote = "la trabe siempre es el elemento principal";
+  const result = validateVerifierClaims(items, answerClaims(), sources);
+  assert.equal(result.passed, false);
+  assert.equal(result.code, "VERIFIER_QUOTE_NOT_FOUND");
+});
+
+test("rechaza afirmaciones parciales, contradichas o no verificables", () => {
+  for (const assessment of ["partially_supported", "contradicted", "unverifiable"]) {
+    const items = supportedItems();
+    items[0].assessment = assessment;
+    if (assessment === "unverifiable") items[0].evidence = [];
+    const result = validateVerifierClaims(items, answerClaims(), sources);
+    assert.equal(result.passed, false);
+    assert.equal(result.code, "VERIFIER_UNSUPPORTED_CLAIM");
+  }
+});
+
+test("rechaza identificadores faltantes, duplicados y ajenos", () => {
+  const missing = supportedItems().slice(0, 1);
+  assert.equal(validateVerifierClaims(missing, answerClaims(), sources).code, "VERIFIER_CLAIM_COUNT_MISMATCH");
+
+  const duplicate = supportedItems();
+  duplicate[1].claimId = duplicate[0].claimId;
+  assert.equal(validateVerifierClaims(duplicate, answerClaims(), sources).code, "VERIFIER_CLAIM_ID_INVALID");
+
+  const unknown = supportedItems();
+  unknown[0].claimId = "other:0";
+  assert.equal(validateVerifierClaims(unknown, answerClaims(), sources).code, "VERIFIER_CLAIM_ID_INVALID");
+});
+
+test("rechaza JSON inválido y estructura raíz incorrecta", () => {
+  assert.throws(() => parseVerifierOutput("no es json"), /VERIFIER_INVALID_JSON/);
+  assert.throws(() => parseVerifierOutput("{\"items\":[]}"), /VERIFIER_INVALID_SCHEMA/);
+  assert.deepEqual(parseVerifierOutput("```json\n{\"claims\":[]}\n```"), []);
+});
+
+test("no utiliza como verificador el mismo proveedor que redactó la respuesta", async () => {
+  let called = [];
+  const providers = [
+    { provider: "gemini", model: "gemini-test", configured: true, async generate() { called.push("gemini"); return { raw: "{}" }; } },
+    { provider: "groq", model: "groq-test", configured: true, async generate() { called.push("groq"); return { raw: JSON.stringify({ claims: supportedItems() }) }; } }
+  ];
+  const verifier = createClaimEvidenceVerifier({ providers });
+  const result = await verifier.verify({
+    query: "¿Qué es una trabe?",
+    answerProvider: "gemini",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Puede apoyarse en columnas o muros [1].",
+    sources
+  });
+  assert.equal(result.passed, true);
+  assert.equal(result.provider, "groq");
+  assert.deepEqual(called, ["groq"]);
+});
+
+test("falla de forma cerrada cuando no existe un proveedor independiente", async () => {
+  const verifier = createClaimEvidenceVerifier({
+    providers: [{ provider: "gemini", configured: true, async generate() { throw new Error("no debe ejecutarse"); } }]
+  });
+  const result = await verifier.verify({
+    query: "Consulta",
+    answerProvider: "gemini",
+    visitorAnswer: "Afirmación [1].",
+    expandedAnswer: "Otra afirmación [1].",
+    sources
+  });
+  assert.equal(result.passed, false);
+  assert.equal(result.code, "VERIFIER_PROVIDER_UNAVAILABLE");
+});
