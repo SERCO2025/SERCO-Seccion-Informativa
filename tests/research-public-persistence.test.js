@@ -117,6 +117,35 @@ test("una síntesis sin verificación independiente se conserva solo en el exped
   assert.match(document.content_html, /no superó la verificación independiente/);
 });
 
+
+test("rechaza una verificación que declara el mismo proveedor que redactó la respuesta", async () => {
+  let document;
+  const provider = createPersistingResearchProvider(
+    { async research() { return completedResult(); } },
+    { async save(input) {
+      document = input.document;
+      return { saved: { article_id: "article-same-provider", public_id: "public-same-provider", version_number: 1 }, chunk_count: 1 };
+    } },
+    { verifier: { async verify() {
+      return {
+        passed: true,
+        provider: "gemini",
+        model: "gemini-test",
+        method: "independent_model_and_exact_quote_check",
+        claims: []
+      };
+    } } }
+  );
+
+  const result = await provider.research({ query: "¿Qué es una trabe?" });
+
+  assert.equal(result.status, "verification_failed");
+  assert.equal(result.verification.passed, false);
+  assert.equal(result.verification.code, "VERIFIER_NOT_INDEPENDENT");
+  assert.equal(document.ai_retrieval_enabled, false);
+  assert.equal(Object.hasOwn(document, "visitorAnswer"), false);
+});
+
 test("conserva las fuentes y los intentos cuando todos los proveedores de síntesis fallan", async () => {
   let document;
   const partial = {
