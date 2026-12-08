@@ -25,6 +25,13 @@ function buildClaims(visitorAnswer, expandedAnswer) {
   ];
 }
 
+function hasExactKeys(value, expectedKeys) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const actual = Object.keys(value).sort();
+  const expected = expectedKeys.slice().sort();
+  return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
+}
+
 function parseVerifierOutput(raw) {
   if (typeof raw !== "string" || !raw.trim()) throw new Error("VERIFIER_EMPTY_OUTPUT");
   let parsed;
@@ -34,7 +41,7 @@ function parseVerifierOutput(raw) {
   } catch {
     throw new Error("VERIFIER_INVALID_JSON");
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray(parsed.claims)) {
+  if (!hasExactKeys(parsed, ["claims"]) || !Array.isArray(parsed.claims)) {
     throw new Error("VERIFIER_INVALID_SCHEMA");
   }
   return parsed.claims;
@@ -48,7 +55,11 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
   const validated = [];
 
   for (const item of claims) {
-    if (!item || typeof item !== "object" || typeof item.claimId !== "string" || !expected.has(item.claimId) || seen.has(item.claimId)) {
+    if (!hasExactKeys(item, ["claimId", "assessment", "explanation", "evidence"]) ||
+        typeof item.claimId !== "string" || !expected.has(item.claimId) || seen.has(item.claimId)) {
+      return { passed: false, code: "VERIFIER_CLAIM_SCHEMA_INVALID", claims: validated };
+    }
+    if (typeof item.explanation !== "string") {
       return { passed: false, code: "VERIFIER_CLAIM_ID_INVALID", claims: validated };
     }
     seen.add(item.claimId);
@@ -58,7 +69,8 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
     }
     const evidence = [];
     for (const citation of item.evidence) {
-      if (!citation || (typeof citation.sourceId !== "string" && typeof citation.sourceId !== "number") ||
+      if (!hasExactKeys(citation, ["sourceId", "quote"]) ||
+          (typeof citation.sourceId !== "string" && typeof citation.sourceId !== "number") ||
           typeof citation.quote !== "string" || !citation.quote.trim()) {
         return { passed: false, code: "VERIFIER_EVIDENCE_INVALID", claims: validated };
       }
