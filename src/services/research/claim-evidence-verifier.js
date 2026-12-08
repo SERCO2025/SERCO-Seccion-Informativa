@@ -86,7 +86,7 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
 
 function buildVerifierPrompt(query, claims, sources) {
   const citedSourceIds = new Set(claims.flatMap((claim) =>
-    [...String(claim.text || "").matchAll(/\\[(\\d+)\\]/g)].map((match) => match[1])
+    [...String(claim.text || "").matchAll(/\[(\d+)\]/g)].map((match) => match[1])
   ));
   const evidence = sources
     .filter((source) => citedSourceIds.has(String(source.id)))
