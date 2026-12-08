@@ -6,6 +6,7 @@ const {
   buildClaims,
   parseVerifierOutput,
   validateVerifierClaims,
+  selectCitedSources,
   buildVerifierPrompt,
   createClaimEvidenceVerifier
 } = require("../src/services/research/claim-evidence-verifier");
@@ -51,6 +52,41 @@ test("envía al verificador únicamente las fuentes citadas por las respuestas",
   const payload = JSON.parse(prompt.user);
   assert.deepEqual(payload.sources.map((item) => item.sourceId), ["1"]);
   assert.deepEqual(prompt.responseFormat, { type: "json_object" });
+});
+
+
+test("no acepta citas de fuentes que la respuesta no citó", async () => {
+  let promptSources;
+  const verifier = createClaimEvidenceVerifier({
+    providers: [{
+      provider: "groq",
+      model: "groq-test",
+      configured: true,
+      async generate(prompt) {
+        promptSources = JSON.parse(prompt.user).sources;
+        return {
+          raw: JSON.stringify({
+            claims: [{
+              claimId: "visitorAnswer:0",
+              assessment: "supported",
+              explanation: "Prueba",
+              evidence: [{ sourceId: 1, quote: "transmite cargas hacia sus apoyos" }]
+            }]
+          })
+        };
+      }
+    }]
+  });
+  const result = await verifier.verify({
+    query: "Consulta",
+    answerProvider: "gemini",
+    visitorAnswer: "Una trabe es un elemento estructural.",
+    expandedAnswer: "Otra explicación sin cita.",
+    sources
+  });
+  assert.deepEqual(promptSources, []);
+  assert.equal(result.passed, false);
+  assert.equal(result.code, "VERIFIER_QUOTE_NOT_FOUND");
 });
 
 test("acepta todas las afirmaciones solo con citas textuales exactas", () => {
