@@ -576,6 +576,34 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.equal(Object.hasOwn(calls[2].body, "response_format"), false);
 });
 
+
+test("permite JSON object mode de Groq para el verificador sin alterar el esquema de síntesis", async () => {
+  let requestBody;
+  const adapters = createProviderAdapters({
+    env: { GROQ_API_KEY: "groq-test-key" },
+    fetchImpl: async (url, init) => {
+      requestBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { choices: [{ message: { content: "{\\"claims\\":[]}" }, finish_reason: "stop" }] };
+        }
+      };
+    }
+  });
+
+  const generated = await adapters[1].generate({
+    system: "Verificación independiente",
+    user: "Evalúa las afirmaciones",
+    responseFormat: { type: "json_object" }
+  });
+
+  assert.equal(requestBody.response_format.type, "json_object");
+  assert.equal(Object.hasOwn(requestBody.response_format, "json_schema"), false);
+  assert.equal(generated.raw, "{\\"claims\\":[]}");
+});
+
 test("clasifica el límite 429 del proveedor para activar el siguiente motor", async () => {
   const adapters = createProviderAdapters({
     env: { GEMINI_API_KEY: "gemini-test-key" },
