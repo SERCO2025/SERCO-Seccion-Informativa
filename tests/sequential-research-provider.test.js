@@ -6,6 +6,8 @@ const {
   PROVIDER_ORDER,
   DEFAULT_MODELS,
   parseResearchOutput,
+  diagnoseClaimEvidenceSchema,
+  validateClaimEvidenceAgainstSections,
   buildResearchPrompt,
   createProviderAdapters,
   createSequentialResearchProvider
@@ -706,6 +708,43 @@ test("clasifica de forma específica el JSON malformado y las secciones faltante
     () => parseResearchOutput(JSON.stringify({ internalReport: "Informe", visitorAnswer: "Respuesta" }), 1),
     { code: "INVALID_RESEARCH_OUTPUT", subcode: "MISSING_REQUIRED_SECTION" }
   );
+});
+
+test("clasifica con precisión los incumplimientos del esquema claimEvidence", () => {
+  const validClaim = {
+    section: "visitorAnswer",
+    claim: "Una trabe transmite cargas hacia sus apoyos [1].",
+    assessment: "supported",
+    sourceIds: [1]
+  };
+  const cases = [
+    [{ ...validClaim, claim: "corto" }, "INVALID_EVIDENCE_SCHEMA_CLAIM_LENGTH"],
+    [{ ...validClaim, sourceIds: [] }, "INVALID_EVIDENCE_SCHEMA_MISSING_SOURCE_ID"],
+    [{ ...validClaim, sourceIds: [1, 1] }, "INVALID_EVIDENCE_SCHEMA_DUPLICATE_SOURCE_ID"],
+    [{ ...validClaim, sourceIds: [2] }, "INVALID_EVIDENCE_SCHEMA_SOURCE_ID_OUT_OF_RANGE"],
+    [{ ...validClaim, assessment: "unsupported" }, "INVALID_EVIDENCE_SCHEMA_UNSUPPORTED_HAS_SOURCE_ID"],
+    [{ ...validClaim, assessment: "unknown" }, "INVALID_EVIDENCE_SCHEMA_INVALID_ASSESSMENT"],
+    [{ ...validClaim, section: "other" }, "INVALID_EVIDENCE_SCHEMA_INVALID_SECTION"],
+    [{ ...validClaim, sourceIds: "1" }, "INVALID_EVIDENCE_SCHEMA_SOURCE_IDS_NOT_ARRAY"]
+  ];
+
+  for (const [claim, expected] of cases) {
+    assert.equal(diagnoseClaimEvidenceSchema([claim], 1), expected);
+  }
+  assert.equal(diagnoseClaimEvidenceSchema("not-an-array", 1), "INVALID_EVIDENCE_SCHEMA_NOT_ARRAY");
+});
+
+test("el validador de secciones permite omitir una sección sin afirmaciones citadas", () => {
+  const sections = {
+    internalReport: "Nota editorial sin afirmaciones factuales.",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Su diseño depende de las cargas y condiciones de apoyo [1]."
+  };
+  const claims = [
+    { section: "visitorAnswer", claim: sections.visitorAnswer, assessment: "supported", sourceIds: [1] },
+    { section: "expandedAnswer", claim: sections.expandedAnswer, assessment: "supported", sourceIds: [1] }
+  ];
+  assert.equal(validateClaimEvidenceAgainstSections(claims, sections, 1), true);
 });
 
 test("permite omitir una sección sin afirmaciones factuales del índice de evidencias", () => {
