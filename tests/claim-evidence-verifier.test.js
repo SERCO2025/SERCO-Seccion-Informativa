@@ -137,6 +137,17 @@ test("rechaza JSON inválido y estructura raíz incorrecta", () => {
   assert.deepEqual(parseVerifierOutput("```json\n{\"claims\":[]}\n```"), []);
 });
 
+
+test("rechaza propiedades adicionales en el JSON del verificador", () => {
+  assert.throws(
+    () => parseVerifierOutput("{\\"claims\\":[],\\"extra\\":true}"),
+    /VERIFIER_INVALID_SCHEMA/
+  );
+  const items = supportedItems();
+  items[0].unexpected = "dato no permitido";
+  assert.equal(validateVerifierClaims(items, answerClaims(), sources).code, "VERIFIER_CLAIM_SCHEMA_INVALID");
+});
+
 test("no utiliza como verificador el mismo proveedor que redactó la respuesta", async () => {
   let called = [];
   const providers = [
