@@ -106,7 +106,11 @@ function createResearchHttpHandler(provider, options = {}) {
         }
       }
       const independentlyVerified = result.status === "completed" &&
-        result.verification && result.verification.passed === true;
+        result.verification && result.verification.passed === true &&
+        typeof result.answerProvider === "string" &&
+        typeof result.verification.provider === "string" &&
+        result.verification.provider !== result.answerProvider &&
+        result.verification.method === "independent_model_and_exact_quote_check";
       const publicStatus = independentlyVerified
         ? "completed"
         : result.status === "completed" ? "verification_failed" : result.status;
