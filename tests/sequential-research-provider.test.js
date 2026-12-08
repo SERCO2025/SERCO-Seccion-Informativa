@@ -587,7 +587,7 @@ test("permite JSON object mode de Groq para el verificador sin alterar el esquem
         ok: true,
         status: 200,
         async json() {
-          return { choices: [{ message: { content: "{\\"claims\\":[]}" }, finish_reason: "stop" }] };
+          return { choices: [{ message: { content: JSON.stringify({ claims: [] }) }, finish_reason: "stop" }] };
         }
       };
     }
@@ -601,7 +601,7 @@ test("permite JSON object mode de Groq para el verificador sin alterar el esquem
 
   assert.equal(requestBody.response_format.type, "json_object");
   assert.equal(Object.hasOwn(requestBody.response_format, "json_schema"), false);
-  assert.equal(generated.raw, "{\\"claims\\":[]}");
+  assert.equal(generated.raw, JSON.stringify({ claims: [] }));
 });
 
 test("clasifica el límite 429 del proveedor para activar el siguiente motor", async () => {
