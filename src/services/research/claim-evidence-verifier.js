@@ -56,10 +56,10 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
 
   for (const item of claims) {
     if (!hasExactKeys(item, ["claimId", "assessment", "explanation", "evidence"]) ||
-        typeof item.claimId !== "string" || !expected.has(item.claimId) || seen.has(item.claimId)) {
+        typeof item.explanation !== "string") {
       return { passed: false, code: "VERIFIER_CLAIM_SCHEMA_INVALID", claims: validated };
     }
-    if (typeof item.explanation !== "string") {
+    if (typeof item.claimId !== "string" || !expected.has(item.claimId) || seen.has(item.claimId)) {
       return { passed: false, code: "VERIFIER_CLAIM_ID_INVALID", claims: validated };
     }
     seen.add(item.claimId);
