@@ -44,9 +44,9 @@ function summaryFromReport(report, query) {
 
 function sanitizeDiagnosticMessage(error) {
   return String(error && error.message || "")
-    .replace(/https?:\\/\\/\\S+/gi, "[url]")
-    .replace(/\\bBearer\\s+[^\\s,;]+/gi, "Bearer [redacted]")
-    .replace(/(service[_-]?role|secret|api[_-]?key|token)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[redacted]")
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/(service[_-]?role|secret|api[_-]?key|token)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
     .slice(0, 500);
 }
 
