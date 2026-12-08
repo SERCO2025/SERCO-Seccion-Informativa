@@ -668,6 +668,7 @@ function createSequentialResearchProvider(options = {}) {
           continue;
         }
         let generated = null;
+        const providerStartedAt = Date.now();
         try {
           console.info("[research:failover] provider_started", { provider: adapter.provider, model: adapter.model || null });
           generated = await adapter.generate(prompt, query, sources);
@@ -675,7 +676,12 @@ function createSequentialResearchProvider(options = {}) {
             throw new ResearchSynthesisError("La salida alcanzó el límite de tokens del proveedor.", "PROVIDER_OUTPUT_TRUNCATED", "FINISH_REASON_LENGTH");
           }
           const parsed = parseResearchOutput(generated && generated.raw, sources.length);
-          console.info("[research:failover] provider_completed", { provider: adapter.provider, fallbackCount: attempts.length, sourceCount: sources.length });
+          console.info("[research:failover] provider_completed", {
+            provider: adapter.provider,
+            fallbackCount: attempts.length,
+            sourceCount: sources.length,
+            durationMs: Date.now() - providerStartedAt
+          });
           return {
             status: "completed",
             provider: "tavily+" + adapter.provider,
@@ -711,14 +717,16 @@ function createSequentialResearchProvider(options = {}) {
               ? generated.usage.completion_tokens
               : generated && generated.usage && Number.isFinite(generated.usage.completionTokenCount)
                 ? generated.usage.completionTokenCount
-                : null
+                : null,
+            durationMs: Date.now() - providerStartedAt
           });
           console.warn("[research:failover] provider_failed", {
             provider: adapter.provider,
             code: error && typeof error.code === "string" ? error.code : "PROVIDER_ERROR",
             subcode: error && typeof error.subcode === "string" ? error.subcode : null,
             finishReason: generated && typeof generated.finishReason === "string" ? generated.finishReason : null,
-            outputLength: generated && typeof generated.raw === "string" ? generated.raw.length : null
+            outputLength: generated && typeof generated.raw === "string" ? generated.raw.length : null,
+            durationMs: Date.now() - providerStartedAt
           });
         }
       }
