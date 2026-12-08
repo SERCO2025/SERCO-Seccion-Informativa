@@ -211,7 +211,12 @@ function parseResearchOutput(raw, sourceCount) {
   // Si el índice del modelo no coincide con el texto, conservar únicamente
   // oraciones citadas en las respuestas públicas antes de reconstruirlo.
   // Nunca se publica una oración factual que haya llegado sin referencia.
-  if (evidenceFailure === "EVIDENCE_CLAIM_NOT_FOUND") {
+  const recoverableEvidenceFailures = new Set([
+    "EVIDENCE_CLAIM_NOT_FOUND",
+    "UNCITED_VISITOR_STATEMENT",
+    "UNCITED_EXPANDED_STATEMENT"
+  ]);
+  if (recoverableEvidenceFailures.has(evidenceFailure)) {
     const visitor = retainCitedResearchStatements(visitorAnswer);
     const expanded = retainCitedResearchStatements(expandedAnswer);
     visitorAnswer = visitor.value;
@@ -225,7 +230,9 @@ function parseResearchOutput(raw, sourceCount) {
   // reconstruir el índice desde las oraciones realmente citadas. No se
   // considera que las fuentes hayan sido verificadas: assessment queda uncertain.
   let reconstructionDiagnostics = null;
-  if (evidenceFailure === "EVIDENCE_CLAIM_NOT_FOUND") {
+  if (recoverableEvidenceFailures.has(evidenceFailure) &&
+      splitCitedStatements(visitorAnswer).length > 0 &&
+      splitCitedStatements(expandedAnswer).length > 0) {
     const reconstruction = rebuildClaimEvidenceFromCitations(sections);
     const rebuilt = reconstruction.value;
     reconstructionDiagnostics = {
