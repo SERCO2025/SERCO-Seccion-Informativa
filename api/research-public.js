@@ -1,7 +1,8 @@
 "use strict";
 
 const { createTavilySearchProvider } = require("../src/services/research/tavily-search-provider");
-const { createSequentialResearchProvider } = require("../src/services/research/sequential-research-provider");
+const { createSequentialResearchProvider, createProviderAdapters } = require("../src/services/research/sequential-research-provider");
+const { createClaimEvidenceVerifier } = require("../src/services/research/claim-evidence-verifier");
 const { createResearchHttpHandler } = require("../src/services/research/research-http-handler");
 const { createArticlePersistence } = require("../src/services/editor/article-persistence");
 const { createPublicRateLimiter } = require("../src/services/security/public-api-rate-limiter");
@@ -9,7 +10,9 @@ const { getCitationOrder } = require("../src/services/research/citation-order");
 const { discoverPublisherMediaCandidates } = require("../src/services/publisher/media-candidate-discovery");
 
 const tavilySearchProvider = createTavilySearchProvider();
-const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider });
+const researchAdapters = createProviderAdapters();
+const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
+const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: researchAdapters });
 const persistence = createArticlePersistence();
 
 function escapeHtml(value) {
@@ -102,20 +105,42 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
     throw new TypeError("Se requiere un servicio de persistencia editorial.");
   }
   const now = typeof options.now === "function" ? options.now : () => new Date();
+  const verifier = options.verifier || null;
 
   return {
     async research(input) {
       const result = await researchProvider.research(input);
+      let verification = { passed: false, code: "NOT_VERIFIED", method: "independent_model_and_exact_quote_check", claims: [] };
+      if (result.status === "completed" && verifier && typeof verifier.verify === "function") {
+        try {
+          verification = await verifier.verify({
+            query: result.query,
+            answerProvider: result.answerProvider,
+            visitorAnswer: result.visitorAnswer,
+            expandedAnswer: result.expandedAnswer,
+            sources: result.sources
+          });
+        } catch (error) {
+          verification = {
+            passed: false,
+            code: "VERIFIER_EXECUTION_FAILED",
+            method: "independent_model_and_exact_quote_check",
+            claims: [],
+            errorCode: typeof error.code === "string" ? error.code : "VERIFIER_ERROR"
+          };
+        }
+      }
+      const completed = result.status === "completed" && verification.passed === true;
+      const verificationStatus = completed ? "completed" : result.status === "completed" ? "verification_failed" : "sources_only";
       const sources = mapResearchSources(result.sources);
       const mediaCandidates = discoverPublisherMediaCandidates(result.sources, {
         topic: result.query,
         query: result.query,
         focus: result.query
       });
-      const completed = result.status === "completed";
       const internalReport = completed
         ? String(result.internalReport || "")
-        : buildPartialResearchReport(result);
+        : buildPartialResearchReport({ ...result, status: verificationStatus });
 
       console.info("[research:persistence] report_ready", {
         sourceCount: sources.length,
@@ -130,19 +155,23 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           : reportToHtml([
             "# Expediente pendiente de elaboración editorial",
             "",
-            "La búsqueda externa recuperó fuentes, pero la síntesis de IA no pudo completarse.",
+            completed ? "" : verificationStatus === "verification_failed"
+              ? "La síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas."
+              : "La búsqueda externa recuperó fuentes, pero la síntesis de IA no pudo completarse.",
             "El expediente y los extractos se conservaron en el registro privado de investigación.",
             "Esta ficha no es una explicación validada y no está habilitada para recuperación por el asistente."
           ].join("\n"));
         const summarySource = completed
           ? result.visitorAnswer
           : "Expediente parcial de investigación externa sobre " + result.query +
-            ". Las fuentes se conservaron para revisión editorial; la síntesis de IA no pudo completarse.";
+            (verificationStatus === "verification_failed"
+              ? ". La síntesis no superó la verificación independiente y no se habilitó para recuperación."
+              : ". Las fuentes se conservaron para revisión editorial; la síntesis de IA no pudo completarse.");
         const researchDate = now().toISOString();
 
         console.info("[research:persistence] save_started", {
           sourceCount: sources.length,
-          researchStatus: completed ? "completed" : "sources_only"
+          researchStatus: verificationStatus
         });
 
         const saved = await articlePersistence.save({
@@ -170,7 +199,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               title: result.query,
               description: summaryFromReport(summarySource, result.query),
               query: result.query,
-              research_status: completed ? "completed" : "sources_only"
+              research_status: verificationStatus
             },
             editorial_metadata: {
               provider: result.provider || "tavily",
@@ -179,11 +208,21 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               external_research: true,
               research_status: completed ? "completed" : "sources_only",
               synthesis_completed: completed,
+              independent_verification_passed: completed,
               source_count: sources.length,
               media_candidate_count: mediaCandidates.length
             },
             _research_private: {
-              research_status: completed ? "completed" : "sources_only",
+              research_status: verificationStatus,
+              verification: {
+                passed: verification.passed === true,
+                code: verification.code || null,
+                provider: verification.provider || null,
+                model: verification.model || null,
+                method: verification.method || null,
+                claims: Array.isArray(verification.claims) ? verification.claims : [],
+                attempts: Array.isArray(verification.attempts) ? verification.attempts : []
+              },
               internal_report: internalReport,
               internal_report_html: reportToHtml(internalReport),
               visitor_answer: String(result.visitorAnswer || ""),
@@ -212,6 +251,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
                 search_queries: Array.isArray(result.searchQueries) ? result.searchQueries : [],
                 search_usage: result.searchUsage || null,
                 claim_evidence_method: result.claimEvidenceMethod || null,
+                verification_provider: verification.provider || null,
+                verification_model: verification.model || null,
+                verification_method: verification.method || null,
                 media_candidates: mediaCandidates,
                 researched_at: researchDate
               }
@@ -226,6 +268,14 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
 
         return {
           ...result,
+          status: verificationStatus,
+          verification: {
+            passed: verification.passed === true,
+            code: verification.code || null,
+            provider: verification.provider || null,
+            model: verification.model || null,
+            method: verification.method || null
+          },
           persistence: completed ? "saved_for_review" : "saved_partial_for_review",
           publication: {
             id: saved.saved.article_id,
@@ -249,7 +299,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
   };
 }
 
-const persistingProvider = createPersistingResearchProvider(provider, persistence);
+const persistingProvider = createPersistingResearchProvider(provider, persistence, { verifier: claimEvidenceVerifier });
 const rateLimiter = createPublicRateLimiter();
 const handler = createResearchHttpHandler(persistingProvider, {
   // La consulta ya fue validada por el handler antes de reservar cuota.
