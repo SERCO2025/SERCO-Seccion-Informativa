@@ -213,3 +213,97 @@ test("la página editorial de una síntesis completa separa respuesta inicial y 
   assert.match(html, /Explicación ampliada/);
   assert.equal(html.includes("INFORME INTERNO CONFIDENCIAL"), false);
 });
+
+
+test("registra el resultado y los intentos del verificador sin exponer afirmaciones ni citas", async () => {
+  const entries = [];
+  const originalInfo = console.info;
+  console.info = (...args) => entries.push(args);
+  try {
+    const provider = createPersistingResearchProvider(
+      { async research() { return completedResult(); } },
+      { async save(input) {
+        return { saved: { article_id: "article-log", public_id: "public-log", version_number: 1 }, chunk_count: 1 };
+      } },
+      {
+        verifier: {
+          async verify() {
+            return {
+              passed: false,
+              code: "VERIFIER_ALL_PROVIDERS_FAILED",
+              provider: null,
+              model: null,
+              method: "independent_model_and_exact_quote_check",
+              attempts: [
+                { provider: "gemini", model: "gemini-test", code: "PROVIDER_TIMEOUT" },
+                { provider: "cloudflare-workers-ai", model: "cf-test", code: "PROVIDER_UPSTREAM_ERROR" }
+              ],
+              claims: [{ claim: "TEXTO PRIVADO QUE NO DEBE APARECER", quote: "CITA PRIVADA" }]
+            };
+          }
+        }
+      }
+    );
+
+    await provider.research({ query: "Consulta de diagnóstico" });
+  } finally {
+    console.info = originalInfo;
+  }
+
+  const entry = entries.find(([label]) => label === "[research:verification] completed");
+  assert.ok(entry);
+  assert.equal(entry[1].passed, false);
+  assert.equal(entry[1].code, "VERIFIER_ALL_PROVIDERS_FAILED");
+  assert.deepEqual(entry[1].attempts.map((attempt) => attempt.code), [
+    "PROVIDER_TIMEOUT",
+    "PROVIDER_UPSTREAM_ERROR"
+  ]);
+  assert.equal(JSON.stringify(entry).includes("TEXTO PRIVADO"), false);
+  assert.equal(JSON.stringify(entry).includes("CITA PRIVADA"), false);
+});
+
+test("registra el error de persistencia con secretos y URL redactados", async () => {
+  const entries = [];
+  const originalError = console.error;
+  console.error = (...args) => entries.push(args);
+  try {
+    const provider = createPersistingResearchProvider(
+      { async research() { return completedResult(); } },
+      {
+        async save() {
+          throw Object.assign(
+            new Error("Request failed https://db.example.org/rest/v1/save Bearer abc123 api_key=secret-value"),
+            { code: "PERSISTENCE_FAILED" }
+          );
+        }
+      },
+      {
+        verifier: {
+          async verify() {
+            return {
+              passed: false,
+              code: "VERIFIER_UNSUPPORTED_CLAIM",
+              provider: "groq",
+              model: "groq-verifier-test",
+              method: "independent_model_and_exact_quote_check",
+              claims: []
+            };
+          }
+        }
+      }
+    );
+
+    await provider.research({ query: "Consulta de diagnóstico" });
+  } finally {
+    console.error = originalError;
+  }
+
+  const entry = entries.find(([label]) => label === "[research:persistence] save_failed");
+  assert.ok(entry);
+  assert.equal(entry[1].code, "PERSISTENCE_FAILED");
+  assert.match(entry[1].message, /\[url\]/);
+  assert.match(entry[1].message, /Bearer \[redacted\]/);
+  assert.match(entry[1].message, /api_key=\[redacted\]/);
+  assert.equal(entry[1].message.includes("abc123"), false);
+  assert.equal(entry[1].message.includes("secret-value"), false);
+});
