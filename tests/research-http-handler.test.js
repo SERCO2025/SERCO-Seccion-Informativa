@@ -41,6 +41,7 @@ test("envía consulta al proveedor y devuelve las respuestas pública y ampliada
       received = input;
       return {
         status: "completed",
+        verification: { passed: true },
         query: input.query,
         visitorAnswer: "Respuesta breve",
         expandedAnswer: "Respuesta ampliada",
@@ -68,6 +69,7 @@ test("no expone el contenido extraído interno de las páginas en la respuesta p
     async research(input) {
       return {
         status: "completed",
+        verification: { passed: true },
         query: input.query,
         visitorAnswer: "Respuesta breve",
         expandedAnswer: "Respuesta ampliada",
@@ -93,6 +95,53 @@ test("no expone el contenido extraído interno de las páginas en la respuesta p
   assert.equal(Object.hasOwn(res.payload.sources[0], "extractedContent"), false);
   assert.equal(Object.hasOwn(res.payload.sources[0], "evidenceText"), false);
   assert.equal(Object.hasOwn(res.payload.sources[0], "evidenceOrigin"), false);
+});
+
+
+test("bloquea las respuestas cuando la síntesis no tiene verificación independiente aprobada", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "verification_failed",
+        verification: { passed: false, code: "VERIFIER_UNSUPPORTED_CLAIM" },
+        query: input.query,
+        visitorAnswer: "No debe salir",
+        expandedAnswer: "Tampoco debe salir",
+        sources: [{ id: 1, url: "https://example.org", title: "Fuente", excerpt: "Extracto" }],
+        sourceCount: 1,
+        persistence: "saved_partial_for_review"
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({ method: "POST", headers: {}, body: { query: "Consulta válida" } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.status, "verification_failed");
+  assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
+  assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false);
+  assert.equal(res.payload.sources.length, 1);
+  assert.match(res.payload.message, /verificación independiente/);
+});
+
+test("bloquea defensivamente un resultado marcado completed sin verification.passed", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "completed",
+        query: input.query,
+        visitorAnswer: "No debe salir",
+        expandedAnswer: "Tampoco debe salir",
+        sources: [],
+        sourceCount: 0
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({ method: "POST", headers: {}, body: { query: "Consulta válida" } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.status, "verification_failed");
+  assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
+  assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false);
 });
 
 test("reserva HTTP 429 para el límite público y devuelve 503 si Gemini está limitado", async () => {
@@ -189,6 +238,7 @@ test("finaliza la reserva sin devolver cuota si la investigación se completó",
     async research(input) {
       return {
         status: "completed",
+        verification: { passed: true },
         query: input.query,
         visitorAnswer: "Respuesta",
         expandedAnswer: "Ampliación",
