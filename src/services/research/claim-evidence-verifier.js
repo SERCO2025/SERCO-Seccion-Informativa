@@ -84,18 +84,21 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
   return { passed, code: passed ? null : "VERIFIER_UNSUPPORTED_CLAIM", claims: validated };
 }
 
-function buildVerifierPrompt(query, claims, sources) {
+function selectCitedSources(claims, sources) {
   const citedSourceIds = new Set(claims.flatMap((claim) =>
     [...String(claim.text || "").matchAll(/\[(\d+)\]/g)].map((match) => match[1])
   ));
-  const evidence = sources
-    .filter((source) => citedSourceIds.has(String(source.id)))
-    .map((source) => ({
-      sourceId: String(source.id),
-      title: String(source.title || ""),
-      url: String(source.url || ""),
-      evidenceText: String(source.evidenceText || source.excerpt || "")
-    }));
+  return (Array.isArray(sources) ? sources : [])
+    .filter((source) => citedSourceIds.has(String(source.id)));
+}
+
+function buildVerifierPrompt(query, claims, sources) {
+  const evidence = selectCitedSources(claims, sources).map((source) => ({
+    sourceId: String(source.id),
+    title: String(source.title || ""),
+    url: String(source.url || ""),
+    evidenceText: String(source.evidenceText || source.excerpt || "")
+  }));
   return {
     responseFormat: { type: "json_object" },
     system: [
@@ -132,10 +135,11 @@ function createClaimEvidenceVerifier(options = {}) {
       const attempts = [];
       for (const provider of candidates) {
         try {
-          const prompt = buildVerifierPrompt(input.query, claims, input.sources || []);
-          const generated = await provider.generate(prompt, input.query, input.sources || []);
+          const verificationSources = selectCitedSources(claims, input.sources || []);
+          const prompt = buildVerifierPrompt(input.query, claims, verificationSources);
+          const generated = await provider.generate(prompt, input.query, verificationSources);
           const parsed = parseVerifierOutput(generated && generated.raw);
-          const checked = validateVerifierClaims(parsed, claims, input.sources || []);
+          const checked = validateVerifierClaims(parsed, claims, verificationSources);
           return {
             ...checked,
             provider: provider.provider,
@@ -167,6 +171,7 @@ module.exports = {
   buildClaims,
   parseVerifierOutput,
   validateVerifierClaims,
+  selectCitedSources,
   buildVerifierPrompt,
   createClaimEvidenceVerifier
 };
