@@ -164,6 +164,8 @@ test("no utiliza como verificador el mismo proveedor que redactó la respuesta",
   });
   assert.equal(result.passed, true);
   assert.equal(result.provider, "groq");
+  assert.ok(Number.isInteger(result.durationMs));
+  assert.ok(result.durationMs >= 0);
   assert.deepEqual(called, ["groq"]);
 });
 
