@@ -235,6 +235,7 @@ function parseResearchOutput(raw, sourceCount) {
   // Nunca se publica una oración factual que haya llegado sin referencia.
   const recoverableEvidenceFailures = new Set([
     "EVIDENCE_CLAIM_NOT_FOUND",
+    "UNCOVERED_CITED_STATEMENT",
     "UNCITED_VISITOR_STATEMENT",
     "UNCITED_EXPANDED_STATEMENT"
   ]);
