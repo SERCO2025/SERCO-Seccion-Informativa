@@ -150,6 +150,7 @@ function createClaimEvidenceVerifier(options = {}) {
 
       const attempts = [];
       for (const provider of candidates) {
+        const providerStartedAt = Date.now();
         try {
           const prompt = buildVerifierPrompt(input.query, claims, verificationSources);
           const generated = await provider.generate(prompt, input.query, verificationSources);
@@ -159,6 +160,7 @@ function createClaimEvidenceVerifier(options = {}) {
             ...checked,
             provider: provider.provider,
             model: provider.model || null,
+            durationMs: Date.now() - providerStartedAt,
             method: "independent_model_and_exact_quote_check",
             attempts
           };
@@ -166,7 +168,8 @@ function createClaimEvidenceVerifier(options = {}) {
           attempts.push({
             provider: provider.provider,
             model: provider.model || null,
-            code: typeof error.code === "string" ? error.code : "VERIFIER_ERROR"
+            code: typeof error.code === "string" ? error.code : "VERIFIER_ERROR",
+            durationMs: Date.now() - providerStartedAt
           });
         }
       }
