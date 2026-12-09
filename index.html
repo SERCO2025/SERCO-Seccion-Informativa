@@ -162,19 +162,24 @@ officialExpandedToggle.addEventListener("click",()=>{
  researchAllowed=true;hide(consent);busy(true,"Buscando fuentes en Internet con Tavily y preparando el análisis con los motores de IA disponibles...");
  try{
   const result=await post("/api/research-public",{query:pendingQuery});
-  if(!result||typeof result.visitorAnswer!=="string"||!result.visitorAnswer.trim()||
-     typeof result.expandedAnswer!=="string"||!result.expandedAnswer.trim()||
-     !Array.isArray(result.sources)||result.sources.length===0){
-   throw new Error("La búsqueda terminó, pero el servidor no entregó resultados utilizables para el visitante.");
+  if(!result||!Array.isArray(result.sources)||result.sources.length===0){
+   throw new Error("El servidor no entregó fuentes externas utilizables.");
   }
-  report.textContent=result.visitorAnswer;
-  expandedAnswer.textContent=result.expandedAnswer;
-  if(result.status==="sources_only"){
-   const notice=document.createElement("p");
-   notice.textContent="RESULTADOS EXTERNOS SIN SÍNTESIS DE IA · Tavily recuperó estas fuentes, pero ninguno de los motores de IA disponibles pudo elaborar una respuesta. Los extractos y enlaces se muestran directamente; no son contenido oficial de SERCO.";
-   notice.setAttribute("role","status");
-   report.prepend(notice);
+  const resultStatus=String(result.status||"").toLowerCase();
+  const hasVerifiedAnswer=resultStatus==="completed"&&
+   typeof result.visitorAnswer==="string"&&result.visitorAnswer.trim()&&
+   typeof result.expandedAnswer==="string"&&result.expandedAnswer.trim();
+  const hasPartialEvidence=["sources_only","verification_failed"].includes(resultStatus);
+  if(!hasVerifiedAnswer&&!hasPartialEvidence){
+   throw new Error("El servidor respondió, pero no entregó una respuesta verificada ni un expediente parcial utilizable. Estado: "+(resultStatus||"no especificado")+".");
   }
+  report.textContent=hasVerifiedAnswer?result.visitorAnswer:
+   resultStatus==="verification_failed"
+    ?(result.message||"La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión editorial; no se publicará una respuesta sin verificar.")
+    :"Tavily recuperó fuentes, pero los proveedores de IA no completaron una síntesis validada. Se muestran los extractos disponibles para revisión; no constituyen una respuesta aprobada.";
+  expandedAnswer.textContent=hasVerifiedAnswer?result.expandedAnswer:"";
+  if(hasVerifiedAnswer)show(expandedAnswerToggle);else hide(expandedAnswerToggle);
+  research.querySelector("h2").textContent=hasVerifiedAnswer?"Respuesta complementaria":"Fuentes recuperadas";
   hide(expandedAnswerPanel);
   expandedAnswerToggle.textContent="Ver explicación ampliada";
   sources.replaceChildren();
@@ -189,7 +194,11 @@ officialExpandedToggle.addEventListener("click",()=>{
    sources.appendChild(li);
   });
   show(research);
-  busy(false,result.status==="sources_only"?(result.persistence==="saved_partial_for_review"?"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; el expediente parcial quedó guardado de forma privada para revisión editorial. No es contenido aprobado ni está habilitado para la IA.":"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; no fue posible guardar el expediente para revisión editorial.") :result.persistence==="saved_for_review"?"Investigación terminada y registrada para revisión editorial como "+(result.publication?.publicId||"publicación SERCO")+".":"Investigación terminada y disponible arriba, pero no se pudo registrar en la biblioteca editorial.");
+  busy(false,result.status==="verification_failed"
+   ?(result.persistence==="saved_partial_for_review"?"Las fuentes se recuperaron. La síntesis no superó la verificación independiente y el expediente parcial quedó guardado para revisión editorial. No se publicó una respuesta sin verificar.":"Las fuentes se recuperaron, pero la síntesis no superó la verificación independiente.")
+   :result.status==="sources_only"
+    ?(result.persistence==="saved_partial_for_review"?"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; el expediente parcial quedó guardado de forma privada para revisión editorial. No es contenido aprobado ni está habilitado para la IA.":"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; no fue posible guardar el expediente para revisión editorial.")
+    :result.persistence==="saved_for_review"?"Investigación terminada y registrada para revisión editorial como "+(result.publication?.publicId||"publicación SERCO")+".":"Investigación terminada y disponible arriba, pero no se pudo registrar en la biblioteca editorial.");
   research.scrollIntoView({behavior:"smooth",block:"start"});
  }catch(error){
   if(error&&error.code==="RESEARCH_PROVIDER_RATE_LIMITED"){
@@ -198,7 +207,9 @@ officialExpandedToggle.addEventListener("click",()=>{
    yes.textContent="Reintentar búsqueda";no.textContent="Cancelar";show(consent);
    busy(false,"La búsqueda externa no se completó porque Tavily alcanzó un límite temporal. Los motores de IA no recibieron fuentes para sintetizar.");
   }else{
-   researchAllowed=false;consentText.textContent="La investigación externa no pudo completarse. La pregunta original se conserva. Puedes volver a intentarlo cuando el servicio esté disponible.";yes.textContent="Reintentar investigación";no.textContent="Cancelar";show(consent);busy(false,error.message||"No fue posible completar la investigación externa.");
+   researchAllowed=false;consentText.textContent="La investigación externa no pudo completarse. La pregunta original se conserva. Puedes volver a intentarlo cuando el servicio esté disponible.";yes.textContent="Reintentar investigación";no.textContent="Cancelar";show(consent);
+   const diagnostic=[error&&error.code,error&&Number.isInteger(error.status)?"HTTP "+error.status:null].filter(Boolean).join(" · ");
+   busy(false,(error&&error.message||"No fue posible completar la investigación externa.")+(diagnostic?" ["+diagnostic+"]":""));
   }
  }
 });
