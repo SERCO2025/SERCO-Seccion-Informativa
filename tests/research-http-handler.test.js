@@ -263,3 +263,36 @@ test("finaliza la reserva sin devolver cuota si la investigación se completó",
   assert.equal(completed, 1);
   assert.equal(released, 0);
 });
+
+
+test("devuelve fuentes parciales sin exponer respuestas cuando Tavily no obtuvo síntesis validada", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "sources_only",
+        query: input.query,
+        sources: [{
+          id: 1,
+          url: "https://example.org/source",
+          title: "Fuente externa",
+          excerpt: "Extracto público"
+        }],
+        sourceCount: 1,
+        persistence: "saved_partial_for_review"
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({
+    method: "POST",
+    headers: {},
+    body: { query: "Consulta válida" }
+  }, res);
+
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.status, "sources_only");
+  assert.equal(res.payload.sources.length, 1);
+  assert.equal(res.payload.sources[0].excerpt, "Extracto público");
+  assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
+  assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false);
+});
