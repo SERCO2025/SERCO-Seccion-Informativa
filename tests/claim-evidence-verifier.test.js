@@ -183,3 +183,69 @@ test("falla de forma cerrada cuando no existe un proveedor independiente", async
   assert.equal(result.passed, false);
   assert.equal(result.code, "VERIFIER_PROVIDER_UNAVAILABLE");
 });
+
+
+test("limita la verificación al presupuesto restante y distribuye el tiempo entre proveedores", async () => {
+  let clock = 1000;
+  const receivedTimeouts = [];
+  const providers = [
+    {
+      provider: "gemini",
+      configured: true,
+      async generate(prompt, query, selectedSources, requestOptions) {
+        receivedTimeouts.push(requestOptions.timeoutMs);
+        clock += 30000;
+        throw Object.assign(new Error("timeout simulado"), { code: "PROVIDER_TIMEOUT" });
+      }
+    },
+    {
+      provider: "cloudflare-workers-ai",
+      configured: true,
+      async generate(prompt, query, selectedSources, requestOptions) {
+        receivedTimeouts.push(requestOptions.timeoutMs);
+        clock += 15000;
+        throw Object.assign(new Error("timeout simulado"), { code: "PROVIDER_TIMEOUT" });
+      }
+    }
+  ];
+  const verifier = createClaimEvidenceVerifier({
+    providers,
+    now: () => clock,
+    totalTimeoutMs: 45000,
+    perProviderTimeoutMs: 30000
+  });
+  const result = await verifier.verify({
+    query: "Consulta técnica",
+    answerProvider: "groq",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Puede apoyarse en columnas o muros [1].",
+    sources,
+    timeoutMs: 45000
+  });
+  assert.deepEqual(receivedTimeouts, [30000, 15000]);
+  assert.equal(result.passed, false);
+  assert.equal(result.code, "VERIFIER_DEADLINE_EXCEEDED");
+  assert.deepEqual(result.attempts.map((item) => item.timeoutMs), [30000, 15000]);
+});
+
+test("no inicia la verificación cuando la solicitud ya agotó su presupuesto", async () => {
+  let called = false;
+  const verifier = createClaimEvidenceVerifier({
+    providers: [{
+      provider: "gemini",
+      configured: true,
+      async generate() { called = true; return { raw: JSON.stringify({ claims: supportedItems() }) }; }
+    }]
+  });
+  const result = await verifier.verify({
+    query: "Consulta técnica",
+    answerProvider: "groq",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Puede apoyarse en columnas o muros [1].",
+    sources,
+    timeoutMs: 0
+  });
+  assert.equal(called, false);
+  assert.equal(result.passed, false);
+  assert.equal(result.code, "VERIFIER_DEADLINE_EXCEEDED");
+});

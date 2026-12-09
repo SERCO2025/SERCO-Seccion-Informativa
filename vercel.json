@@ -4,5 +4,10 @@
       "source": "/dashboard.html",
       "destination": "/api/editor-page"
     }
-  ]
+  ],
+  "functions": {
+    "api/research-public.js": {
+      "maxDuration": 60
+    }
+  }
 }

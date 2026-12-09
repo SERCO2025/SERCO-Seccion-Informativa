@@ -19,6 +19,13 @@ const DEFAULT_MODELS = Object.freeze({
 const PROVIDER_ORDER = Object.freeze(["gemini", "groq", "cloudflare-workers-ai"]);
 const DEFAULT_TIMEOUT_MS = 25000;
 
+function getRequestTimeout(defaultTimeoutMs, requestOptions) {
+  const requestedTimeoutMs = requestOptions && requestOptions.timeoutMs;
+  return Number.isInteger(requestedTimeoutMs)
+    ? Math.min(Math.max(requestedTimeoutMs, 1000), 30000)
+    : defaultTimeoutMs;
+}
+
 class ResearchSynthesisError extends Error {
   constructor(message, code = "RESEARCH_SYNTHESIS_ERROR", subcode = null) {
     super(message);
@@ -485,7 +492,7 @@ function createProviderAdapters(options = {}) {
       provider: "gemini",
       model: options.geminiModel || env.GEMINI_RESEARCH_MODEL || DEFAULT_MODELS.gemini,
       configured: Boolean(options.geminiApiKey || env.GEMINI_API_KEY),
-      async generate(prompt, query) {
+      async generate(prompt, query, sources, requestOptions = {}) {
         const apiKey = options.geminiApiKey || env.GEMINI_API_KEY;
         const model = options.geminiModel || env.GEMINI_RESEARCH_MODEL || DEFAULT_MODELS.gemini;
         const payload = await requestJson(
@@ -501,7 +508,7 @@ function createProviderAdapters(options = {}) {
               responseMimeType: "application/json"
             }
           },
-          geminiTimeoutMs
+          getRequestTimeout(geminiTimeoutMs, requestOptions)
         );
         const candidate = Array.isArray(payload.candidates) ? payload.candidates[0] : null;
         const parts = candidate && candidate.content && Array.isArray(candidate.content.parts) ? candidate.content.parts : [];
@@ -516,7 +523,7 @@ function createProviderAdapters(options = {}) {
       provider: "groq",
       model: options.groqModel || env.GROQ_MODEL || DEFAULT_MODELS.groq,
       configured: Boolean(options.groqApiKey || env.GROQ_API_KEY),
-      async generate(prompt) {
+      async generate(prompt, query, sources, requestOptions = {}) {
         const apiKey = options.groqApiKey || env.GROQ_API_KEY;
         const model = options.groqModel || env.GROQ_MODEL || DEFAULT_MODELS.groq;
         const payload = await requestJson(fetchImpl, GROQ_URL, { Authorization: "Bearer " + apiKey }, {
@@ -557,7 +564,7 @@ function createProviderAdapters(options = {}) {
             }
           },
           stream: false
-        }, groqTimeoutMs);
+        }, getRequestTimeout(groqTimeoutMs, requestOptions));
         const choice = Array.isArray(payload.choices) ? payload.choices[0] : null;
         return {
           raw: choice && choice.message ? choice.message.content : "",
@@ -570,7 +577,7 @@ function createProviderAdapters(options = {}) {
       provider: "cloudflare-workers-ai",
       model: options.cloudflareModel || env.CLOUDFLARE_AI_MODEL || DEFAULT_MODELS["cloudflare-workers-ai"],
       configured: Boolean((options.cloudflareAccountId || env.CLOUDFLARE_ACCOUNT_ID) && (options.cloudflareApiToken || env.CLOUDFLARE_API_TOKEN)),
-      async generate(prompt) {
+      async generate(prompt, query, sources, requestOptions = {}) {
         const accountId = options.cloudflareAccountId || env.CLOUDFLARE_ACCOUNT_ID;
         const apiToken = options.cloudflareApiToken || env.CLOUDFLARE_API_TOKEN;
         const model = options.cloudflareModel || env.CLOUDFLARE_AI_MODEL || DEFAULT_MODELS["cloudflare-workers-ai"];
@@ -585,7 +592,7 @@ function createProviderAdapters(options = {}) {
             max_tokens: 5000,
             stream: false
           },
-          cloudflareTimeoutMs
+          getRequestTimeout(cloudflareTimeoutMs, requestOptions)
         );
         const choice = Array.isArray(payload.choices) ? payload.choices[0] : null;
         return {

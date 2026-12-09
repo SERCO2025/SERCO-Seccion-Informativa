@@ -904,3 +904,37 @@ test("no recupera la síntesis si una respuesta pública queda sin afirmaciones 
   });
   assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
 });
+
+
+test("permite ampliar el timeout de una solicitud de verificación sin cambiar el timeout de síntesis", async () => {
+  let capturedTimeout = null;
+  const originalTimeout = AbortSignal.timeout;
+  AbortSignal.timeout = (milliseconds) => {
+    capturedTimeout = milliseconds;
+    return new AbortController().signal;
+  };
+  try {
+    const adapters = createProviderAdapters({
+      env: { GEMINI_API_KEY: "gemini-test-key" },
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        async json() {
+          return { candidates: [{ content: { parts: [{ text: rawResult }] } }] };
+        }
+      })
+    });
+    await adapters[0].generate(
+      { system: "Verificación", user: "Consulta" },
+      "Consulta",
+      [],
+      { timeoutMs: 27000 }
+    );
+    assert.equal(capturedTimeout, 27000);
+    capturedTimeout = null;
+    await adapters[0].generate({ system: "Síntesis", user: "Consulta" });
+    assert.equal(capturedTimeout, 25000);
+  } finally {
+    AbortSignal.timeout = originalTimeout;
+  }
+});

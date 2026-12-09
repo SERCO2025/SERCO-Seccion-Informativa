@@ -119,6 +119,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
 
   return {
     async research(input) {
+      const requestStartedAt = Date.now();
       const result = await researchProvider.research(input);
       let verification = { passed: false, code: "NOT_VERIFIED", method: "independent_model_and_exact_quote_check", claims: [] };
       const verificationStartedAt = Date.now();
@@ -129,7 +130,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             answerProvider: result.answerProvider,
             visitorAnswer: result.visitorAnswer,
             expandedAnswer: result.expandedAnswer,
-            sources: result.sources
+            sources: result.sources,
+            // Reserva 5 segundos del límite de Vercel para persistencia y respuesta HTTP.
+            timeoutMs: Math.max(0, 55000 - (Date.now() - requestStartedAt))
           });
         } catch (error) {
           verification = {

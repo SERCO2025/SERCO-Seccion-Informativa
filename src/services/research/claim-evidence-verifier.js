@@ -131,6 +131,13 @@ function buildVerifierPrompt(query, claims, sources) {
 
 function createClaimEvidenceVerifier(options = {}) {
   const providers = Array.isArray(options.providers) ? options.providers : [];
+  const now = typeof options.now === "function" ? options.now : () => Date.now();
+  const totalTimeoutMs = Number.isInteger(options.totalTimeoutMs)
+    ? Math.min(Math.max(options.totalTimeoutMs, 1000), 55000)
+    : 50000;
+  const perProviderTimeoutMs = Number.isInteger(options.perProviderTimeoutMs)
+    ? Math.min(Math.max(options.perProviderTimeoutMs, 1000), 30000)
+    : 30000;
   return {
     async verify(input) {
       const claims = buildClaims(input.visitorAnswer, input.expandedAnswer);
@@ -148,19 +155,31 @@ function createClaimEvidenceVerifier(options = {}) {
         return { passed: false, code: "VERIFIER_PROVIDER_UNAVAILABLE", method: "independent_model_and_exact_quote_check", claims: [] };
       }
 
+      const requestedTimeoutMs = Number.isInteger(input.timeoutMs)
+        ? Math.max(0, Math.min(input.timeoutMs, totalTimeoutMs))
+        : totalTimeoutMs;
+      const deadline = now() + requestedTimeoutMs;
       const attempts = [];
       for (const provider of candidates) {
-        const providerStartedAt = Date.now();
+        const remainingMs = deadline - now();
+        if (remainingMs < 1000) break;
+        const providerRequestTimeoutMs = Math.min(perProviderTimeoutMs, remainingMs);
+        const providerStartedAt = now();
         try {
           const prompt = buildVerifierPrompt(input.query, claims, verificationSources);
-          const generated = await provider.generate(prompt, input.query, verificationSources);
+          const generated = await provider.generate(
+            prompt,
+            input.query,
+            verificationSources,
+            { timeoutMs: providerRequestTimeoutMs }
+          );
           const parsed = parseVerifierOutput(generated && generated.raw);
           const checked = validateVerifierClaims(parsed, claims, verificationSources);
           return {
             ...checked,
             provider: provider.provider,
             model: provider.model || null,
-            durationMs: Date.now() - providerStartedAt,
+            durationMs: now() - providerStartedAt,
             method: "independent_model_and_exact_quote_check",
             attempts
           };
@@ -169,13 +188,15 @@ function createClaimEvidenceVerifier(options = {}) {
             provider: provider.provider,
             model: provider.model || null,
             code: typeof error.code === "string" ? error.code : "VERIFIER_ERROR",
-            durationMs: Date.now() - providerStartedAt
+            durationMs: now() - providerStartedAt,
+            timeoutMs: providerRequestTimeoutMs
           });
         }
       }
+      const deadlineExceeded = deadline - now() < 1000;
       return {
         passed: false,
-        code: "VERIFIER_ALL_PROVIDERS_FAILED",
+        code: deadlineExceeded ? "VERIFIER_DEADLINE_EXCEEDED" : "VERIFIER_ALL_PROVIDERS_FAILED",
         method: "independent_model_and_exact_quote_check",
         claims: [],
         attempts
