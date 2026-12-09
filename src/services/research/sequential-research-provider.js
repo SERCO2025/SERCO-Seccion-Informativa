@@ -441,7 +441,11 @@ async function requestJson(fetchImpl, url, headers, body, timeoutMs) {
       throw new ResearchSynthesisError("El proveedor requiere habilitar facturación; no se intentó habilitarla.", "PROVIDER_BILLING_REQUIRED");
     }
     if (response.status >= 500) {
-      throw new ResearchSynthesisError("El proveedor no está disponible temporalmente.", "PROVIDER_UPSTREAM_ERROR");
+      throw new ResearchSynthesisError(
+        "El proveedor no está disponible temporalmente.",
+        "PROVIDER_UPSTREAM_ERROR",
+        "HTTP_" + response.status
+      );
     }
     throw new ResearchSynthesisError("El proveedor rechazó la solicitud.", "PROVIDER_REQUEST_REJECTED");
   }
@@ -492,6 +496,7 @@ function createProviderAdapters(options = {}) {
             contents: [{ role: "user", parts: [{ text: prompt.user + "\n\nConsulta original: " + query }] }],
             generationConfig: {
               temperature: 0.2,
+              thinkingConfig: { thinkingLevel: "LOW" },
               responseMimeType: "application/json"
             }
           },
