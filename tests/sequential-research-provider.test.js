@@ -486,6 +486,25 @@ test("rechaza citas de una sección que no aparecen en su índice de afirmacione
   assert.deepEqual(parsed.claimEvidence.at(-1).sourceIds, [2]);
 });
 
+test("reconstruye sourceIds desde las citas cuando el índice del modelo no coincide", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe técnico sustentado en la fuente [1].",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Su diseño depende de las cargas y condiciones de apoyo [1].",
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe técnico sustentado en la fuente [1].", assessment: "supported", sourceIds: [2] },
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [2] },
+      { section: "expandedAnswer", claim: "Su diseño depende de las cargas y condiciones de apoyo [1].", assessment: "supported", sourceIds: [2] }
+    ]
+  });
+
+  const parsed = parseResearchOutput(raw, 2);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.claimEvidence.length, 3);
+  assert.ok(parsed.claimEvidence.every((item) => item.assessment === "uncertain"));
+  assert.ok(parsed.claimEvidence.every((item) => item.sourceIds.length === 1 && item.sourceIds[0] === 1));
+});
+
 test("rechaza una oración citada que no tiene su propia entrada de evidencia", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1]. Otro dato sustantivo también cita [1].",
