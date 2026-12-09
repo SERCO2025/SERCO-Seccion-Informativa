@@ -97,8 +97,21 @@ function renderOfficialMedia(citations){
 
 function reset(){hide(official);hide(consent);hide(research);hide(expandedAnswerPanel);hide(officialExpandedPanel);hide(officialExpandedToggle);officialExpandedToggle.textContent="Ver explicación ampliada";expandedAnswerToggle.textContent="Ver explicación ampliada";yes.textContent="Sí, buscar en Internet";yes.disabled=false;no.textContent="No, gracias";officialSources.replaceChildren();officialMediaGrid.replaceChildren();hide(officialMedia);sources.replaceChildren();pendingQuery="";researchAllowed=false}
 async function post(url,body){
- const response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
- let data;try{data=await response.json()}catch{throw new Error("El servidor devolvió una respuesta no válida.")}
+ let response;
+ try{
+  response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),cache:"no-store"});
+ }catch{
+  const error=new Error("No se pudo establecer conexión con el servidor. Comprueba la conexión e inténtalo nuevamente.");
+  error.code="FETCH_FAILED";
+  throw error;
+ }
+ let data;
+ try{data=await response.json()}catch{
+  const error=new Error("El servidor respondió, pero el contenido recibido no es JSON válido.");
+  error.code="INVALID_SERVER_RESPONSE";
+  error.status=response.status;
+  throw error;
+ }
  if(!response.ok){const error=new Error(data&&data.error&&data.error.message||"No fue posible completar la solicitud.");error.code=data&&data.error&&data.error.code||"REQUEST_FAILED";error.status=response.status;throw error;}
  return data;
 }
