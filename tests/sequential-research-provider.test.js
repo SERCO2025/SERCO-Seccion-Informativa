@@ -605,6 +605,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.match(calls[0].url, /gemini-3\.8-flash:generateContent$/);
   assert.equal(calls[0].init.headers["x-goog-api-key"], "gemini-test-key");
   assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
+  assert.deepEqual(calls[0].body.generationConfig.thinkingConfig, { thinkingLevel: "LOW" });
 
   assert.equal(calls[1].url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(calls[1].init.headers.Authorization, "Bearer groq-test-key");
@@ -683,7 +684,7 @@ test("clasifica errores HTTP 5xx aunque el cuerpo del proveedor no sea JSON", as
 
   await assert.rejects(
     adapters[2].generate({ system: "Sistema", user: "Consulta" }),
-    { code: "PROVIDER_UPSTREAM_ERROR" }
+    { code: "PROVIDER_UPSTREAM_ERROR", subcode: "HTTP_503" }
   );
 });
 
