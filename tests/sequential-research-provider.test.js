@@ -438,18 +438,21 @@ test("reconstruye desde el texto citado e ignora afirmaciones inventadas en el �
   ]);
 });
 
-test("rechaza sourceIds que no coinciden con las referencias del fragmento", () => {
+test("rechaza sourceIds que apuntan fuera del conjunto de fuentes", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
-    visitorAnswer: "Respuesta sustentada en la fuente [1].",
+    visitorAnswer: "Respuesta sustentada en una fuente inexistente [3].",
     expandedAnswer: "Explicación ampliada con referencia [1].",
     claimEvidence: [
       { section: "internalReport", claim: "Informe documental con referencia [1].", assessment: "supported", sourceIds: [1] },
-      { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente [1].", assessment: "supported", sourceIds: [2] },
+      { section: "visitorAnswer", claim: "Respuesta sustentada en una fuente inexistente [3].", assessment: "supported", sourceIds: [3] },
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  assert.throws(() => parseResearchOutput(raw, 2), { code: "INVALID_RESEARCH_OUTPUT" });
+  assert.throws(
+    () => parseResearchOutput(raw, 2),
+    { code: "INVALID_RESEARCH_OUTPUT", subcode: "INVALID_EVIDENCE_SCHEMA_SOURCE_ID_OUT_OF_RANGE" }
+  );
 });
 
 test("reconstruye sourceIds desde las citas reales cuando el índice del modelo no coincide", () => {
