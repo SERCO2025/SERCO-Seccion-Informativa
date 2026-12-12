@@ -7,7 +7,7 @@ const path = require("node:path");
 
 const migrationPath = path.join(
   __dirname,
-  "../supabase/migrations/20261211120000_editorial_version_workflow_foundation.sql"
+  "../supabase/migrations/20261212032941_editorial_version_workflow_foundation.sql"
 );
 const sql = fs.readFileSync(migrationPath, "utf8").toLowerCase();
 
