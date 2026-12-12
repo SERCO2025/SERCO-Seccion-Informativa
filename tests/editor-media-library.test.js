@@ -135,7 +135,7 @@ test("la biblioteca conserva compatibilidad con claves JWT de service_role anter
   }
 });
 
-test("no permite publicar adjuntos directos con derechos no aprobados", async () => {
+test("el guardado no permite publicar directamente aunque los adjuntos tengan derechos no aprobados", async () => {
   let persistenceCalls = 0;
   const persistence = createArticlePersistence({
     url: "https://example.supabase.co",
@@ -170,7 +170,7 @@ test("no permite publicar adjuntos directos con derechos no aprobados", async ()
 
   await assert.rejects(
     () => persistence.save({ document }),
-    /No se puede publicar.*derechos no aprobados/
+    /aprobación y publicación son acciones separadas/
   );
   assert.equal(persistenceCalls, 0, "La validación debe detener la operación antes de llamar a Supabase.");
 });
