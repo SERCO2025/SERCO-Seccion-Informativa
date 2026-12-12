@@ -51,11 +51,11 @@ test("el editor autenticado recupera el expediente privado de investigación", a
       id: versionId, article_id: articleId, version_number: 1,
       content_json: { visitorAnswer: record.visitor_answer, expandedAnswer: record.expanded_answer }
     }]);
-    if (url.includes("/rest/v1/article_sources?")) return jsonResponse([]);
-    if (url.includes("/rest/v1/article_assets?")) return jsonResponse([]);
-    if (url.includes("/rest/v1/article_categories?")) return jsonResponse([]);
-    if (url.includes("/rest/v1/article_tags?")) return jsonResponse([]);
-    if (url.includes("/rest/v1/article_relations?")) return jsonResponse([]);
+    if (url.includes("/rest/v1/article_version_sources?")) return jsonResponse([]);
+    if (url.includes("/rest/v1/article_version_assets?")) return jsonResponse([]);
+    if (url.includes("/rest/v1/article_version_categories?")) return jsonResponse([]);
+    if (url.includes("/rest/v1/article_version_tags?")) return jsonResponse([]);
+    if (url.includes("/rest/v1/article_version_relations?")) return jsonResponse([]);
     if (url.endsWith("/rest/v1/rpc/get_article_research_records")) {
       assert.equal(options.method, "POST");
       assert.deepEqual(JSON.parse(options.body), { p_article_id: articleId });
