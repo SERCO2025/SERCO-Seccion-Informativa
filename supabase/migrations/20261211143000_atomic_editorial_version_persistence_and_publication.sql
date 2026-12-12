@@ -109,6 +109,8 @@ begin
       trim(v_chunk->>'content'),coalesce(v_chunk->'metadata','{}'::jsonb));
   end loop;
 
+  update public.articles set updated_at=now() where id=v_article_id;
+
   for v_category in select jsonb_array_elements_text(coalesce(p_document->'categories','[]'::jsonb)) loop
     v_slug:=trim(both '-' from regexp_replace(lower(extensions.unaccent(trim(v_category))),'[^a-z0-9]+','-','g'));
     insert into public.categories(name,slug) values(trim(v_category),v_slug)
@@ -368,6 +370,8 @@ $function$;
 
 revoke all on function public.search_published_chunks(text,integer) from public,anon,authenticated;
 grant execute on function public.search_published_chunks(text,integer) to service_role;
+
+notify pgrst, 'reload schema';
 
 revoke all on function public.save_article_bundle(uuid,jsonb,jsonb) from public,anon,authenticated;
 revoke all on function public.approve_article_version(uuid,uuid,uuid,text) from public,anon,authenticated;
