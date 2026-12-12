@@ -267,7 +267,7 @@ module.exports = async function editorApi(req, res) {
   } catch(error) {
     const message=String(error.message||"");
     const validation=message.includes("VALIDATION:");
-    const notFound=message.includes("NOT_FOUND:") || message.includes("ARTICLE_VERSION_NOT_FOUND");
+    const notFound=message.includes("NOT_FOUND:") || message.includes("ARTICLE_NOT_FOUND") || message.includes("ARTICLE_VERSION_NOT_FOUND");
     const workflowErrors = {
       VERSION_NOT_APPROVED: "Esta versión todavía no cuenta con aprobación editorial.",
       VERSION_NOT_APPROVABLE: "El estado actual de esta versión no permite aprobarla.",
