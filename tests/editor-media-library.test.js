@@ -101,6 +101,70 @@ test("la biblioteca usa sb_secret sin Bearer en REST y Storage", async () => {
   }
 });
 
+test("el editor recupera recursos multimedia de la versión seleccionada", async () => {
+  const previousFetch = global.fetch;
+  const versionId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const requests = [];
+  global.fetch = async (url, options = {}) => {
+    requests.push({ url, options });
+    if (url.endsWith("/auth/v1/user")) return jsonResponse({ id: "admin-user", email: "admin@example.org" });
+    if (url.includes("/rest/v1/article_version_media_links?")) {
+      return jsonResponse([{
+        id: "link-1",
+        article_version_id: versionId,
+        media_file_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        section_key: "body",
+        media_file: {
+          id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          bucket_id: "serco-publicaciones",
+          storage_path: "biblioteca/version.png",
+          original_name: "version.png",
+          rights_status: "verified"
+        }
+      }]);
+    }
+    if (url.includes("/storage/v1/object/sign/")) {
+      return jsonResponse({ signedURL: "https://example.supabase.co/storage/v1/object/sign/serco-publicaciones/biblioteca/version.png?token=test" });
+    }
+    throw new Error("Unexpected request: " + url);
+  };
+  try {
+    const res = responseRecorder();
+    await mediaLibraryApi({
+      method: "GET",
+      headers: { authorization: "Bearer admin-session-token" },
+      query: { version_id: versionId }
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.payload.links.length, 1);
+    assert.equal(res.payload.links[0].article_version_id, versionId);
+    assert.ok(requests.some(request => request.url.includes("article_version_id=eq." + versionId)));
+    assert.equal(requests.some(request => request.url.includes("/rest/v1/article_asset_links?")), false);
+  } finally {
+    global.fetch = previousFetch;
+  }
+});
+
+test("la ruta antigua no permite reemplazar asociaciones multimedia globales", async () => {
+  const previousFetch = global.fetch;
+  global.fetch = async url => {
+    if (url.endsWith("/auth/v1/user")) return jsonResponse({ id: "admin-user", email: "admin@example.org" });
+    throw new Error("No debe realizarse una escritura heredada: " + url);
+  };
+  try {
+    const res = responseRecorder();
+    await mediaLibraryApi({
+      method: "POST",
+      headers: { authorization: "Bearer admin-session-token" },
+      body: { action: "replace_links", article_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", links: [] }
+    }, res);
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.payload.error.code, "VERSIONED_MEDIA_LINKS_REQUIRED");
+  } finally {
+    global.fetch = previousFetch;
+  }
+});
+
 test("la biblioteca conserva compatibilidad con claves JWT de service_role anteriores", async () => {
   const previousFetch = global.fetch;
   const previousSecret = process.env.SUPABASE_SECRET_KEY;
