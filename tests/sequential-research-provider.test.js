@@ -13,6 +13,11 @@ const {
   createSequentialResearchProvider
 } = require("../src/services/research/sequential-research-provider");
 
+const {
+  buildContextualSearchQuery,
+  selectUsableResearchResults
+} = require("../src/services/research/gemini-research-provider");
+
 const rawResult = JSON.stringify({
   internalReport: "Informe documental con referencia [1].",
   visitorAnswer: "Respuesta sustentada en la fuente [1].",
@@ -937,4 +942,37 @@ test("permite ampliar el timeout de una solicitud de verificación sin cambiar e
   } finally {
     AbortSignal.timeout = originalTimeout;
   }
+});
+
+
+test("contextualiza zapatas como cimentación y excluye resultados de calzado, náutica y peluquería", () => {
+  const contextual = buildContextualSearchQuery("¿Qué es una zapata?");
+  assert.match(contextual, /zapata de cimentación/);
+  assert.match(contextual, /capacidad portante/);
+  assert.match(contextual, /Descarta acepciones de calzado/);
+
+  const results = [
+    {
+      url: "https://ingenieria.example.org/zapata",
+      title: "Zapata aislada de cimentación",
+      content: "Elemento de concreto reforzado que transmite las cargas de una columna al terreno."
+    },
+    {
+      url: "https://diccionario.example.org/zapata",
+      title: "Zapata: definición y significado",
+      content: "Calzado que cubre el pie y puede tener tacón."
+    },
+    {
+      url: "https://nautica.example.org/zapata",
+      title: "Zapata para embarcaciones",
+      content: "Pieza utilizada en barcos y sistemas de náutica."
+    },
+    {
+      url: "https://salon.example.org/zapata",
+      title: "Zapata: corte y estilo",
+      content: "Servicios de peluquería y estilismo."
+    }
+  ];
+  const selected = selectUsableResearchResults(results, "¿Qué es una zapata?");
+  assert.deepEqual(selected.map((item) => item.url), ["https://ingenieria.example.org/zapata"]);
 });
