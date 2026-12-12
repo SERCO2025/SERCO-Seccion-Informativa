@@ -80,6 +80,9 @@ test("la migración guarda fuentes y recursos por versión y conserva el snapsho
   assert.match(migration, /insert into public\.article_version_media_links/);
   assert.match(migration, /published_version_id is null/);
   assert.match(migration, /workflow_status='approved'/);
+  assert.match(migration, /create or replace function public\.reject_article_version/);
+  assert.match(migration, /workflow_status='rejected'/);
+  assert.match(migration, /event_type in \('approved','rejected','approval_revoked','published'\)/);
   assert.match(migration, /version_not_approved/);
   assert.match(migration, /a\.published_version_id=v\.id and a\.status='published'/);
   assert.match(migration, /s\.article_version_id=v\.id/);
