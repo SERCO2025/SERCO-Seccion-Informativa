@@ -37,12 +37,12 @@ function normalizeSection(value) {
 function encodeStoragePath(value) {
   return String(value || "").split("/").map(encodeURIComponent).join("/");
 }
-async function loadApprovedArticleAssets({ articleIds, supabaseUrl, secretKey, fetchImpl, timeoutMs }) {
-  const ids = [...new Set(articleIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
-  const byArticle = new Map();
-  if (!ids.length) return byArticle;
+async function loadApprovedArticleAssets({ versionIds, supabaseUrl, secretKey, fetchImpl, timeoutMs }) {
+  const ids = [...new Set(versionIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
+  const byVersion = new Map();
+  if (!ids.length) return byVersion;
   try {
-    const path = supabaseUrl + "/rest/v1/article_asset_links?select=article_id,section_key,sort_order,alt_text_override,caption,display_mode,media_file:media_files(id,bucket_id,storage_path,original_name,mime_type,media_type,alt_text,description,source_url,author,license,rights_status)&article_id=in.(" + ids.join(",") + ")&order=article_id.asc,section_key.asc,sort_order.asc&limit=80";
+    const path = supabaseUrl + "/rest/v1/article_version_media_links?select=article_version_id,section_key,sort_order,alt_text_override,caption,display_mode,media_file:media_files(id,bucket_id,storage_path,original_name,mime_type,media_type,alt_text,description,source_url,author,license,rights_status)&article_version_id=in.(" + ids.join(",") + ")&order=article_version_id.asc,section_key.asc,sort_order.asc&limit=80";
     const response = await fetchImpl(path, {
       method: "GET",
       headers: { apikey: secretKey, Authorization: "Bearer " + secretKey, Accept: "application/json" },
@@ -90,20 +90,20 @@ async function loadApprovedArticleAssets({ articleIds, supabaseUrl, secretKey, f
         displayMode: ["inline", "wide", "gallery", "download"].includes(link.display_mode) ? link.display_mode : "inline",
         sectionKey: String(link.section_key || "body")
       };
-      if (!byArticle.has(link.article_id)) byArticle.set(link.article_id, []);
-      const list = byArticle.get(link.article_id);
+      if (!byVersion.has(link.article_version_id)) byVersion.set(link.article_version_id, []);
+      const list = byVersion.get(link.article_version_id);
       if (list.length < 12 && !list.some(item => item.id === asset.id && item.sectionKey === asset.sectionKey)) list.push(asset);
     }
   } catch {
     // El contenido textual y sus citas siguen disponibles aunque falle el catálogo multimedia.
   }
-  return byArticle;
+  return byVersion;
 }
 
 async function loadPublishedStoredAnswers({ articleIds, supabaseUrl, secretKey, fetchImpl, timeoutMs }) {
   const ids = [...new Set(articleIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
   const byArticle = new Map();
-  if (!ids.length) return byArticle;
+  if (!ids.length) return byVersion;
 
   try {
     const params = new URLSearchParams();
@@ -253,6 +253,7 @@ function createSupabaseKnowledgeRetriever(options = {}) {
           !row ||
           typeof row.chunk_id !== "string" ||
           typeof row.article_id !== "string" ||
+          typeof row.version_id !== "string" ||
           typeof row.slug !== "string" ||
           typeof row.title !== "string" ||
           (row.public_id !== null && typeof row.public_id !== "string") ||
@@ -269,6 +270,7 @@ function createSupabaseKnowledgeRetriever(options = {}) {
         return {
           id: row.chunk_id,
           articleId: row.article_id,
+          versionId: row.version_id,
           publicId: typeof row.public_id === "string" ? row.public_id : null,
           slug: row.slug,
           title: row.title,
@@ -288,8 +290,8 @@ function createSupabaseKnowledgeRetriever(options = {}) {
         fetchImpl,
         timeoutMs
       });
-      const assetsByArticle = await loadApprovedArticleAssets({
-        articleIds: items.map(item => item.articleId),
+      const assetsByVersion = await loadApprovedArticleAssets({
+        versionIds: items.map(item => item.versionId),
         supabaseUrl,
         secretKey,
         fetchImpl,
@@ -298,7 +300,7 @@ function createSupabaseKnowledgeRetriever(options = {}) {
       for (const item of items) {
         item.storedAnswers = storedAnswersByArticle.get(item.articleId) || null;
         const section = normalizeSection(item.section);
-        item.assets = (assetsByArticle.get(item.articleId) || []).filter(asset =>
+        item.assets = (assetsByVersion.get(item.versionId) || []).filter(asset =>
           normalizeSection(asset.sectionKey) === "body" ||
           (section && normalizeSection(asset.sectionKey) === section)
         );
