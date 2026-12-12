@@ -106,7 +106,7 @@ test("una síntesis sin verificación independiente se conserva solo en el exped
   assert.equal(document.ai_retrieval_enabled, false);
   assert.equal(Object.hasOwn(document, "visitorAnswer"), false);
   assert.equal(Object.hasOwn(document, "expandedAnswer"), false);
-  assert.equal(document.editorial_metadata.synthesis_completed, false);
+  assert.equal(document.editorial_metadata.synthesis_completed, true);
   assert.equal(document.editorial_metadata.independent_verification_passed, false);
   assert.equal(document.editorial_metadata.research_status, "verification_failed");
   assert.equal(document._research_private.research_status, "verification_failed");
@@ -259,6 +259,8 @@ test("registra el resultado y los intentos del verificador sin exponer afirmacio
   assert.equal(entry[1].code, "VERIFIER_ALL_PROVIDERS_FAILED");
   assert.equal(savedDocument._research_private.research_metadata.verification_code, "VERIFIER_ALL_PROVIDERS_FAILED");
   assert.equal(savedDocument._research_private.research_metadata.verification_attempts.length, 2);
+  assert.equal(savedDocument.editorial_metadata.synthesis_completed, true);
+  assert.equal(savedDocument.editorial_metadata.independent_verification_passed, false);
   assert.deepEqual(savedDocument._research_private.research_metadata.verification_attempts.map((attempt) => attempt.provider), [
     "gemini",
     "cloudflare-workers-ai"
