@@ -217,12 +217,14 @@ test("la página editorial de una síntesis completa separa respuesta inicial y 
 
 test("registra el resultado y los intentos del verificador sin exponer afirmaciones ni citas", async () => {
   const entries = [];
+  let savedDocument;
   const originalInfo = console.info;
   console.info = (...args) => entries.push(args);
   try {
     const provider = createPersistingResearchProvider(
       { async research() { return completedResult(); } },
       { async save(input) {
+        savedDocument = input.document;
         return { saved: { article_id: "article-log", public_id: "public-log", version_number: 1 }, chunk_count: 1 };
       } },
       {
@@ -245,7 +247,8 @@ test("registra el resultado y los intentos del verificador sin exponer afirmacio
       }
     );
 
-    await provider.research({ query: "Consulta de diagnóstico" });
+    const result = await provider.research({ query: "Consulta de diagnóstico" });
+    assert.equal(result.status, "verification_failed");
   } finally {
     console.info = originalInfo;
   }
@@ -254,6 +257,12 @@ test("registra el resultado y los intentos del verificador sin exponer afirmacio
   assert.ok(entry);
   assert.equal(entry[1].passed, false);
   assert.equal(entry[1].code, "VERIFIER_ALL_PROVIDERS_FAILED");
+  assert.equal(savedDocument._research_private.research_metadata.verification_code, "VERIFIER_ALL_PROVIDERS_FAILED");
+  assert.equal(savedDocument._research_private.research_metadata.verification_attempts.length, 2);
+  assert.deepEqual(savedDocument._research_private.research_metadata.verification_attempts.map((attempt) => attempt.provider), [
+    "gemini",
+    "cloudflare-workers-ai"
+  ]);
   assert.deepEqual(entry[1].attempts.map((attempt) => attempt.code), [
     "PROVIDER_TIMEOUT",
     "PROVIDER_UPSTREAM_ERROR"
