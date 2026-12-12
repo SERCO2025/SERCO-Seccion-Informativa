@@ -264,10 +264,24 @@ module.exports = async function editorApi(req, res) {
   } catch(error) {
     const message=String(error.message||"");
     const validation=message.includes("VALIDATION:");
-    const notFound=message.includes("NOT_FOUND:");
-    return send(res,validation?422:notFound?404:error.status||500,{
-      error:{code:validation?"VALIDATION_ERROR":notFound?"NOT_FOUND":"EDITOR_SAVE_FAILED",
-        message:validation||notFound?message.split(":").slice(1).join(":").trim():"No fue posible completar la operación editorial."}
+    const notFound=message.includes("NOT_FOUND:") || message.includes("ARTICLE_VERSION_NOT_FOUND");
+    const workflowErrors = {
+      VERSION_NOT_APPROVED: "Esta versión todavía no cuenta con aprobación editorial.",
+      VERSION_NOT_APPROVABLE: "El estado actual de esta versión no permite aprobarla.",
+      APPROVAL_VERSION_NOT_LATEST: "Existe una versión más reciente. Recarga el documento antes de aprobar.",
+      PUBLICATION_VERSION_NOT_LATEST: "Existe una versión más reciente. Recarga el documento antes de publicar.",
+      MEDIA_RIGHTS_NOT_APPROVED: "La versión contiene recursos multimedia cuyos derechos todavía no están aprobados.",
+      APPROVAL_ACTOR_REQUIRED: "No se pudo identificar al administrador que realiza la aprobación.",
+      PUBLICATION_ACTOR_REQUIRED: "No se pudo identificar al administrador que realiza la publicación."
+    };
+    const workflowCode = Object.keys(workflowErrors).find(code => message.includes(code));
+    const status = validation ? 422 : notFound ? 404 : workflowCode ? 409 : error.status || 500;
+    return send(res,status,{
+      error:{
+        code:validation?"VALIDATION_ERROR":notFound?"NOT_FOUND":workflowCode||"EDITOR_SAVE_FAILED",
+        message:validation||notFound?message.split(":").slice(1).join(":").trim():
+          workflowCode?workflowErrors[workflowCode]:"No fue posible completar la operación editorial."
+      }
     });
   }
 };
