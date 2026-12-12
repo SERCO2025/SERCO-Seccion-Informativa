@@ -146,7 +146,19 @@ module.exports = async function editorApi(req, res) {
         const article = articles[0];
         const versions = await supabaseRest("/rest/v1/article_versions?select=*&article_id=eq." + article.id + "&order=version_number.desc");
         const activeVersion = versions[0] || null;
-        const [sources,assets,categories,tags,relations,researchRecords] = activeVersion ? await Promise.all([
+        const legacyReviewVersion = !!activeVersion && !article.published_version_id &&
+          activeVersion.workflow_status === "draft" &&
+          Date.parse(activeVersion.created_at || "") < Date.parse("2026-12-11T14:30:00Z");
+        const [sources,assets,categories,tags,relations,researchRecords] = activeVersion ? await Promise.all(legacyReviewVersion ? [
+          supabaseRest("/rest/v1/article_sources?select=*&article_id=eq." + article.id),
+          supabaseRest("/rest/v1/article_assets?select=*&article_id=eq." + article.id),
+          supabaseRest("/rest/v1/article_categories?select=category:categories(*)&article_id=eq." + article.id),
+          supabaseRest("/rest/v1/article_tags?select=tag:tags(*)&article_id=eq." + article.id),
+          supabaseRest("/rest/v1/article_relations?select=relation_type,related:articles!article_relations_related_article_id_fkey(public_id,title)&article_id=eq." + article.id),
+          article.origin === "ai_research"
+            ? supabaseRest("/rest/v1/rpc/get_article_research_records", { method: "POST", body: { p_article_id: article.id } })
+            : Promise.resolve([])
+        ] : [
           supabaseRest("/rest/v1/article_version_sources?select=*&article_version_id=eq." + activeVersion.id + "&order=created_at.asc"),
           supabaseRest("/rest/v1/article_version_assets?select=*&article_version_id=eq." + activeVersion.id + "&order=created_at.asc"),
           supabaseRest("/rest/v1/article_version_categories?select=is_primary,category:categories(*)&article_version_id=eq." + activeVersion.id),
