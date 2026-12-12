@@ -70,7 +70,7 @@ function createArticlePersistence(options={}) {
       if(sources.some(s=>!s.title||!/^https?:\/\//i.test(s.source_url)))
         throw new Error("VALIDATION: Cada fuente requiere título y URL HTTP/HTTPS verificable.");
       const status=document.status||"draft";
-      if(!["draft","review","approved","published","archived"].includes(status))throw new Error("VALIDATION: Estado editorial no válido.");
+      if(!["draft","review"].includes(status))throw new Error("VALIDATION: El guardado solo admite borrador o revisión. La aprobación y publicación son acciones separadas.");
       const assets=Array.isArray(document.assets)?document.assets:[];
       if(status==="published"){
         const approvedRights=new Set(["verified","permission_granted","public_domain"]);
@@ -84,11 +84,26 @@ function createArticlePersistence(options={}) {
         author_name:authorName,specialty,categories,sources,assets,
         tags:Array.isArray(document.tags)?document.tags:[],
         relations:Array.isArray(document.relations)?document.relations:[],
+        media_links:Array.isArray(document.media_links)?document.media_links:[],
         origin:document.origin||"manual",status,created_by:userId||document.created_by||null,
         ai_retrieval_enabled:document.ai_retrieval_enabled!==false,
         search_metadata:document.search_metadata||{},
         editorial_metadata:document.editorial_metadata||{}
       };
+      const mediaLinkIds=new Set();
+      for(const link of normalized.media_links){
+        const id=String(link.media_file_id||"");
+        if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id) || mediaLinkIds.has(id)){
+          throw new Error("VALIDATION: La selección de recursos de biblioteca contiene identificadores inválidos o duplicados.");
+        }
+        mediaLinkIds.add(id);
+        if(!["body","header","footer"].includes(String(link.section_key||"body")) && !/^[a-z0-9-]{1,80}$/i.test(String(link.section_key||""))){
+          throw new Error("VALIDATION: Una sección de recurso multimedia no es válida.");
+        }
+        if(!["inline","wide","gallery","download"].includes(String(link.display_mode||"inline"))){
+          throw new Error("VALIDATION: El modo de visualización de un recurso multimedia no es válido.");
+        }
+      }
       const chunks=makeChunks(contentHtml,contentText);
       if(!chunks.length)throw new Error("VALIDATION: No se generaron fragmentos para la búsqueda.");
       const response=await fetchImpl(url+"/rest/v1/rpc/save_article_bundle",{
