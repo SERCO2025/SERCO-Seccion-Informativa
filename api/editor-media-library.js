@@ -92,8 +92,12 @@ module.exports = async function editorMediaLibrary(req, res) {
         let links = await rest("/rest/v1/article_version_media_links?select=*,media_file:media_files(*)&article_version_id=eq." +
           encodeURIComponent(versionId) + "&order=section_key.asc,sort_order.asc");
         if (!links.length && articleId) {
-          const article = await rest("/rest/v1/articles?select=published_version_id&id=eq." + encodeURIComponent(articleId) + "&limit=1");
-          const isLegacyUnpublishedVersion = article.length && !article[0].published_version_id;
+          const [article,version] = await Promise.all([
+            rest("/rest/v1/articles?select=published_version_id&id=eq." + encodeURIComponent(articleId) + "&limit=1"),
+            rest("/rest/v1/article_versions?select=created_at&id=eq." + encodeURIComponent(versionId) + "&limit=1")
+          ]);
+          const isLegacyUnpublishedVersion = article.length && !article[0].published_version_id &&
+            version.length && Date.parse(version[0].created_at || "") < Date.parse("2026-12-11T14:30:00Z");
           if (isLegacyUnpublishedVersion) {
             links = await rest("/rest/v1/article_asset_links?select=*,media_file:media_files(*)&article_id=eq." +
               encodeURIComponent(articleId) + "&order=section_key.asc,sort_order.asc");
