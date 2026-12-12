@@ -316,7 +316,7 @@ begin
 
   select count(*) into v_count from public.article_version_sources where article_version_id=p_version_id;
   insert into public.article_version_approval_events(article_id,article_version_id,actor_id,event_type,reason)
-  values(p_article_id,p_version_id,p_actor_id,'approved','Publicación de versión aprobada');
+  values(p_article_id,p_version_id,p_actor_id,'published','Publicación de versión aprobada');
 
   return jsonb_build_object('article_id',p_article_id,'version_id',p_version_id,
     'published_version_id',p_version_id,'status','published','source_count',v_count);
