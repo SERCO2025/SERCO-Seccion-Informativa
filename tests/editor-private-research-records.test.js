@@ -74,7 +74,7 @@ test("el editor autenticado recupera el expediente privado de investigación", a
       query: { id: articleId }
     }, res);
 
-    assert.equal(res.statusCode, 200);
+    assert.equal(res.statusCode, 200, JSON.stringify({ payload: res.payload, requests: calls.map(call => call.url) }));
     assert.equal(res.payload.research_records.length, 1);
     assert.equal(res.payload.research_records[0].internal_report, record.internal_report);
     assert.equal(res.payload.research_records[0].claim_evidence.length, 1);
