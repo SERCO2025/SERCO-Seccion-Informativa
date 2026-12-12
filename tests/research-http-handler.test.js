@@ -42,6 +42,7 @@ test("envía consulta al proveedor y devuelve las respuestas pública y ampliada
       return {
         status: "completed",
         answerProvider: "gemini",
+        model: "gemini-3.8-flash",
         verification: { passed: true, provider: "groq", method: "independent_model_and_exact_quote_check" },
         query: input.query,
         visitorAnswer: "Respuesta breve",
@@ -62,6 +63,8 @@ test("envía consulta al proveedor y devuelve las respuestas pública y ampliada
   assert.match(received.requestId, /^[0-9a-f-]{36}$/i);
   assert.equal(received.platformRequestId, null);
   assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.answerProvider, "gemini");
+  assert.equal(res.payload.model, "gemini-3.8-flash");
   assert.equal(res.payload.visitorAnswer, "Respuesta breve");
   assert.equal(res.payload.expandedAnswer, "Respuesta ampliada");
   assert.equal(res.headers["Cache-Control"], "no-store");
