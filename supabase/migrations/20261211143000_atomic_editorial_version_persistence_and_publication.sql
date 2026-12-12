@@ -231,6 +231,39 @@ begin
 end;
 $function$;
 
+create or replace function public.reject_article_version(
+  p_article_id uuid,p_version_id uuid,p_actor_id uuid,p_reason text
+)
+returns jsonb
+language plpgsql
+security invoker
+set search_path=pg_catalog,public
+as $function$
+declare v_status text;
+begin
+  if p_actor_id is null then raise exception 'REJECTION_ACTOR_REQUIRED'; end if;
+  if nullif(trim(p_reason),'') is null then raise exception 'REJECTION_REASON_REQUIRED'; end if;
+  perform 1 from public.articles where id=p_article_id for update;
+  if not found then raise exception 'ARTICLE_NOT_FOUND'; end if;
+  select workflow_status into v_status from public.article_versions
+  where id=p_version_id and article_id=p_article_id for update;
+  if not found then raise exception 'ARTICLE_VERSION_NOT_FOUND'; end if;
+  if (select max(version_number) from public.article_versions where article_id=p_article_id)
+     <> (select version_number from public.article_versions where id=p_version_id) then
+    raise exception 'REJECTION_VERSION_NOT_LATEST';
+  end if;
+  if v_status not in('draft','review') then raise exception 'VERSION_NOT_REJECTABLE'; end if;
+
+  update public.article_versions set workflow_status='rejected',
+    approved_by=null,approved_at=null,
+    approval_metadata=jsonb_build_object('rejection_reason',trim(p_reason))
+  where id=p_version_id;
+  insert into public.article_version_approval_events(article_id,article_version_id,actor_id,event_type,reason)
+  values(p_article_id,p_version_id,p_actor_id,'rejected',trim(p_reason));
+  return jsonb_build_object('article_id',p_article_id,'version_id',p_version_id,'workflow_status','rejected');
+end;
+$function$;
+
 create or replace function public.publish_article_version(
   p_article_id uuid,p_version_id uuid,p_actor_id uuid
 )
@@ -375,7 +408,9 @@ notify pgrst, 'reload schema';
 
 revoke all on function public.save_article_bundle(uuid,jsonb,jsonb) from public,anon,authenticated;
 revoke all on function public.approve_article_version(uuid,uuid,uuid,text) from public,anon,authenticated;
+revoke all on function public.reject_article_version(uuid,uuid,uuid,text) from public,anon,authenticated;
 revoke all on function public.publish_article_version(uuid,uuid,uuid) from public,anon,authenticated;
 grant execute on function public.save_article_bundle(uuid,jsonb,jsonb) to service_role;
 grant execute on function public.approve_article_version(uuid,uuid,uuid,text) to service_role;
+grant execute on function public.reject_article_version(uuid,uuid,uuid,text) to service_role;
 grant execute on function public.publish_article_version(uuid,uuid,uuid) to service_role;
