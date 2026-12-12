@@ -119,7 +119,8 @@ function createTavilySearchProvider(options = {}) {
       }
 
       let response;
-      console.info("[research:tavily] request_started");
+      const requestId = typeof input?.requestId === "string" ? input.requestId : null;
+      console.info("[research:tavily] request_started", { requestId });
       try {
         response = await fetchImpl(TAVILY_SEARCH_URL, {
           method: "POST",
@@ -141,11 +142,11 @@ function createTavilySearchProvider(options = {}) {
           })
         });
       } catch (error) {
-        console.error("[research:tavily] request_failed", { name: error && error.name, code: error && error.code });
+        console.error("[research:tavily] request_failed", { requestId, name: error && error.name, code: error && error.code });
         throw new TavilySearchError("No fue posible conectar con el servicio de búsqueda Tavily.", "TAVILY_CONNECTION_ERROR");
       }
 
-      console.info("[research:tavily] response_received", { status: response.status, ok: response.ok });
+      console.info("[research:tavily] response_received", { requestId, status: response.status, ok: response.ok });
 
       // El estado HTTP es la señal primaria: los cuerpos de error pueden estar vacíos
       // o no ser JSON, especialmente cuando el servicio aplica límites o falla.
@@ -163,12 +164,13 @@ function createTavilySearchProvider(options = {}) {
       try {
         payload = await response.json();
       } catch (error) {
-        console.error("[research:tavily] response_parse_failed", { name: error && error.name, code: error && error.code });
+        console.error("[research:tavily] response_parse_failed", { requestId, name: error && error.name, code: error && error.code });
         throw new TavilySearchError("Tavily devolvió una respuesta que no es JSON válido.", "TAVILY_INVALID_RESPONSE");
       }
 
       const results = normalizeTavilyResults(payload);
       console.info("[research:tavily] results_normalized", {
+        requestId,
         resultCount: results.length,
         imageCount: results.reduce((total, source) => total + (source.images ? source.images.length : 0), 0),
         reportedCredits: payload.usage && Number.isFinite(payload.usage.credits) ? payload.usage.credits : null
