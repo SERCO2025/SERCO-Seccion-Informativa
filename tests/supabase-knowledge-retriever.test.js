@@ -18,7 +18,8 @@ function jsonResponse(payload, status = 200) {
 
 const row = {
   chunk_id: "chunk-uuid",
-  article_id: "article-uuid",
+  article_id: "11111111-1111-4111-8111-111111111111",
+  version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
   public_id: null,
   slug: "tipos-de-cimentacion",
   title: "Tipos de cimentación",
@@ -151,10 +152,10 @@ test("adjunta solo recursos aprobados y pertinentes a la sección de evidencia",
       calls.push({ url, options });
       if (url.endsWith("/rpc/search_published_chunks")) return jsonResponse([{ ...row, article_id: articleId, section: "Procedimiento" }]);
       if (url.includes("/rest/v1/articles?")) return jsonResponse([{ id: articleId, published_version_id: "published-v1", article_versions: [{ id: "published-v1", content_json: {} }] }]);
-      if (url.includes("/rest/v1/article_asset_links?")) return jsonResponse([
-        { article_id: articleId, section_key: "procedimiento", sort_order: 1, caption: "Detalle del armado", display_mode: "inline", media_file: { id: "image-1", bucket_id: "serco-media", storage_path: "obras/detalle 1.jpg", original_name: "detalle.jpg", mime_type: "image/jpeg", media_type: "image", alt_text: "Detalle de armado", description: "Unión de elementos", source_url: "https://source.example/photo", author: "Laboratorio", license: "Permiso concedido", rights_status: "permission_granted" } },
-        { article_id: articleId, section_key: "introduccion", sort_order: 2, caption: "No corresponde a esta sección", display_mode: "inline", media_file: { id: "image-2", bucket_id: "serco-media", storage_path: "obras/otra.jpg", original_name: "otra.jpg", mime_type: "image/jpeg", alt_text: "Otra sección", rights_status: "verified" } },
-        { article_id: articleId, section_key: "procedimiento", sort_order: 3, media_file: { id: "image-3", bucket_id: "serco-media", storage_path: "obras/no-autorizada.jpg", mime_type: "image/jpeg", rights_status: "unverified" } }
+      if (url.includes("/rest/v1/article_version_media_links?")) return jsonResponse([
+        { article_version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", section_key: "procedimiento", sort_order: 1, caption: "Detalle del armado", display_mode: "inline", media_file: { id: "image-1", bucket_id: "serco-media", storage_path: "obras/detalle 1.jpg", original_name: "detalle.jpg", mime_type: "image/jpeg", media_type: "image", alt_text: "Detalle de armado", description: "Unión de elementos", source_url: "https://source.example/photo", author: "Laboratorio", license: "Permiso concedido", rights_status: "permission_granted" } },
+        { article_version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", section_key: "introduccion", sort_order: 2, caption: "No corresponde a esta sección", display_mode: "inline", media_file: { id: "image-2", bucket_id: "serco-media", storage_path: "obras/otra.jpg", original_name: "otra.jpg", mime_type: "image/jpeg", alt_text: "Otra sección", rights_status: "verified" } },
+        { article_version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", section_key: "procedimiento", sort_order: 3, media_file: { id: "image-3", bucket_id: "serco-media", storage_path: "obras/no-autorizada.jpg", mime_type: "image/jpeg", rights_status: "unverified" } }
       ]);
       if (url.includes("/storage/v1/object/sign/")) return jsonResponse({ signedURL: "/object/sign/serco-media/obras/detalle%201.jpg?token=temporary" });
       throw new Error("Unexpected request");
@@ -166,7 +167,7 @@ test("adjunta solo recursos aprobados y pertinentes a la sección de evidencia",
   assert.equal(result.items[0].assets[0].mediaType, "image");
   assert.equal(result.items[0].assets[0].altText, "Detalle de armado");
   assert.equal(result.items[0].assets[0].url, "https://example.supabase.co/storage/v1/object/sign/serco-media/obras/detalle%201.jpg?token=temporary");
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 4);
   assert.equal(calls[1].options.headers.Authorization, "Bearer server-secret");
   const signing = calls.find(call => call.url.includes("/storage/v1/object/sign/"));
   assert.deepEqual(JSON.parse(signing.options.body), { expiresIn: 1800 });
@@ -180,8 +181,8 @@ test("genera URL firmada de corta duración para recursos privados autorizados",
       calls.push({ url, options });
       if (url.endsWith("/rpc/search_published_chunks")) return jsonResponse([{ ...row, article_id: articleId }]);
       if (url.includes("/rest/v1/articles?")) return jsonResponse([{ id: articleId, published_version_id: "published-v1", article_versions: [{ id: "published-v1", content_json: {} }] }]);
-      if (url.includes("/rest/v1/article_asset_links?")) return jsonResponse([
-        { article_id: articleId, section_key: "body", sort_order: 1, media_file: { id: "pdf-1", bucket_id: "serco-publicaciones", storage_path: "biblioteca/manual 1.pdf", original_name: "manual.pdf", mime_type: "application/pdf", media_type: "document", alt_text: "Manual técnico", description: "Manual", source_url: "https://source.example/manual", author: "Fabricante", license: "Permiso", rights_status: "verified" } }
+      if (url.includes("/rest/v1/article_version_media_links?")) return jsonResponse([
+        { article_version_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", section_key: "body", sort_order: 1, media_file: { id: "pdf-1", bucket_id: "serco-publicaciones", storage_path: "biblioteca/manual 1.pdf", original_name: "manual.pdf", mime_type: "application/pdf", media_type: "document", alt_text: "Manual técnico", description: "Manual", source_url: "https://source.example/manual", author: "Fabricante", license: "Permiso", rights_status: "verified" } }
       ]);
       if (url.includes("/storage/v1/object/sign/")) return jsonResponse({ signedURL: "/object/sign/serco-publicaciones/biblioteca/manual%201.pdf?token=temporary" });
       throw new Error("Unexpected request");
@@ -249,7 +250,7 @@ test("recupera las respuestas guardadas únicamente desde la versión publicada 
           ]
         }]);
       }
-      if (url.includes("/rest/v1/article_asset_links?")) return jsonResponse([]);
+      if (url.includes("/rest/v1/article_version_media_links?")) return jsonResponse([]);
       throw new Error("Unexpected request");
     }
   });
