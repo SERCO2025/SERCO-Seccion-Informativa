@@ -51,7 +51,7 @@ test("consulta únicamente la función RPC de fragmentos publicados", async () =
   assert.equal(captured.options.headers.Authorization, "Bearer server-secret");
   assert.deepEqual(captured.body, { p_query: "cimentacion zapata", p_limit: 8 });
   assert.equal(result.items[0].id, "chunk-uuid");
-  assert.equal(result.items[0].articleId, "article-uuid");
+  assert.equal(result.items[0].articleId, "11111111-1111-4111-8111-111111111111");
   assert.equal(result.items[0].version, 2);
   assert.equal(result.items[0].excerpt, row.content);
 });
@@ -167,7 +167,7 @@ test("adjunta solo recursos aprobados y pertinentes a la sección de evidencia",
   assert.equal(result.items[0].assets[0].mediaType, "image");
   assert.equal(result.items[0].assets[0].altText, "Detalle de armado");
   assert.equal(result.items[0].assets[0].url, "https://example.supabase.co/storage/v1/object/sign/serco-media/obras/detalle%201.jpg?token=temporary");
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 5);
   assert.equal(calls[1].options.headers.Authorization, "Bearer server-secret");
   const signing = calls.find(call => call.url.includes("/storage/v1/object/sign/"));
   assert.deepEqual(JSON.parse(signing.options.body), { expiresIn: 1800 });
