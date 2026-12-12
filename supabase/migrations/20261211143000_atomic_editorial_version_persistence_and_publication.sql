@@ -3,6 +3,11 @@
 -- La aprobación y la publicación son operaciones separadas y explícitas.
 -- No modifica media_files ni gallery_items.
 
+alter table public.article_version_approval_events
+  drop constraint if exists article_version_approval_events_event_type_check,
+  add constraint article_version_approval_events_event_type_check
+    check (event_type in ('approved','rejected','approval_revoked','published'));
+
 alter table public.article_version_assets
   add column if not exists rights_status text not null default 'unverified';
 
@@ -296,11 +301,12 @@ begin
     metadata||jsonb_build_object('rights_status',rights_status)
   from public.article_version_assets where article_version_id=p_version_id
   on conflict(bucket_id,storage_path) do update set
-    article_id=excluded.article_id,original_name=excluded.original_name,mime_type=excluded.mime_type,
+    original_name=excluded.original_name,mime_type=excluded.mime_type,
     size_bytes=excluded.size_bytes,alt_text=excluded.alt_text,description=excluded.description,
     source_url=excluded.source_url,author=excluded.author,license=excluded.license,
     keywords=excluded.keywords,category=excluded.category,captured_at=excluded.captured_at,
-    metadata=excluded.metadata;
+    metadata=excluded.metadata
+  where public.article_assets.article_id=excluded.article_id;
 
   delete from public.article_relations where article_id=p_article_id;
   insert into public.article_relations(article_id,related_article_id,relation_type)
