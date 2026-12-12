@@ -260,7 +260,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               research_date: researchDate,
               external_research: true,
               research_status: verificationStatus,
-              synthesis_completed: completed,
+              synthesis_completed: result.status === "completed",
               independent_verification_passed: completed,
               source_count: sources.length,
               media_candidate_count: mediaCandidates.length
