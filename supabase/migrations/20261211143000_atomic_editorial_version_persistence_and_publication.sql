@@ -147,8 +147,11 @@ begin
       or length(trim(coalesce(v_item->>'original_name','')))=0
       or length(trim(coalesce(v_item->>'alt_text','')))=0
       or length(trim(coalesce(v_item->>'description','')))=0
-      or length(trim(coalesce(v_item->>'license','')))=0 then
-      raise exception 'VALIDATION: Cada recurso requiere archivo, texto alternativo, descripción y licencia.';
+      or length(trim(coalesce(v_item->>'license','')))=0
+      or coalesce(v_item->>'source_url','') !~* '^https?://'
+      or jsonb_typeof(coalesce(v_item->'keywords','[]'::jsonb))<>'array'
+      or jsonb_array_length(coalesce(v_item->'keywords','[]'::jsonb))=0 then
+      raise exception 'VALIDATION: Cada recurso requiere archivo, texto alternativo, descripción, licencia, URL de procedencia HTTP/HTTPS y al menos una palabra clave.';
     end if;
     insert into public.article_version_assets(
       article_version_id,bucket_id,storage_path,original_name,mime_type,size_bytes,alt_text,
@@ -329,18 +332,18 @@ begin
   delete from public.article_assets where article_id=p_article_id;
   insert into public.article_assets(
     article_id,bucket_id,storage_path,original_name,mime_type,size_bytes,alt_text,description,
-    source_url,author,license,keywords,category,captured_at,metadata
+    source_url,author,license,keywords,category,captured_at,metadata,rights_status
   )
   select p_article_id,bucket_id,storage_path,original_name,mime_type,size_bytes,alt_text,description,
     source_url,author,license,keywords,category,captured_at,
-    metadata||jsonb_build_object('rights_status',rights_status)
+    metadata||jsonb_build_object('rights_status',rights_status),rights_status
   from public.article_version_assets where article_version_id=p_version_id
   on conflict(bucket_id,storage_path) do update set
     original_name=excluded.original_name,mime_type=excluded.mime_type,
     size_bytes=excluded.size_bytes,alt_text=excluded.alt_text,description=excluded.description,
     source_url=excluded.source_url,author=excluded.author,license=excluded.license,
     keywords=excluded.keywords,category=excluded.category,captured_at=excluded.captured_at,
-    metadata=excluded.metadata
+    metadata=excluded.metadata,rights_status=excluded.rights_status
   where public.article_assets.article_id=excluded.article_id;
 
   delete from public.article_relations where article_id=p_article_id;
