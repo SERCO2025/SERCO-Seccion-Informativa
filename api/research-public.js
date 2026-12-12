@@ -12,7 +12,7 @@ const { discoverPublisherMediaCandidates } = require("../src/services/publisher/
 const tavilySearchProvider = createTavilySearchProvider();
 const researchAdapters = createProviderAdapters();
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
-const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: researchAdapters });
+const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: researchAdapters, perProviderTimeoutMs: 10000, totalTimeoutMs: 22000 });
 const persistence = createArticlePersistence();
 
 function escapeHtml(value) {
