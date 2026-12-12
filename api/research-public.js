@@ -120,6 +120,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
   return {
     async research(input) {
       const requestStartedAt = Date.now();
+      const requestId = typeof input?.requestId === "string" ? input.requestId : null;
       const result = await researchProvider.research(input);
       let verification = { passed: false, code: "NOT_VERIFIED", method: "independent_model_and_exact_quote_check", claims: [] };
       const verificationStartedAt = Date.now();
@@ -151,6 +152,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         verification = { ...verification, passed: false, code: "VERIFIER_NOT_INDEPENDENT" };
       }
       console.info("[research:verification] completed", {
+        requestId,
         passed: verificationIsIndependent,
         code: verification.code || null,
         provider: verification.provider || null,
@@ -181,6 +183,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         : buildPartialResearchReport(result);
 
       console.info("[research:persistence] report_ready", {
+        requestId,
         sourceCount: sources.length,
         status: verificationStatus
       });
@@ -208,11 +211,13 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         const researchDate = now().toISOString();
 
         console.info("[research:persistence] save_started", {
+          requestId,
           sourceCount: sources.length,
           researchStatus: verificationStatus
         });
 
         const saved = await articlePersistence.save({
+          requestId,
           document: {
             title: ("Investigación: " + result.query).slice(0, 240),
             summary: summaryFromReport(summarySource, result.query),
@@ -299,7 +304,17 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           }
         });
 
+        if (!saved || !saved.saved || typeof saved.saved.article_id !== "string" ||
+            typeof saved.saved.public_id !== "string" || !Number.isInteger(saved.saved.version_number) ||
+            !Number.isInteger(saved.chunk_count)) {
+          const persistenceError = new Error("PERSISTENCE_RESPONSE_INVALID");
+          persistenceError.code = "PERSISTENCE_RESPONSE_INVALID";
+          throw persistenceError;
+        }
+
         console.info("[research:persistence] save_completed", {
+          requestId,
+          responseValid: true,
           indexedChunks: saved.chunk_count,
           researchStatus: verificationStatus
         });
@@ -324,6 +339,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         };
       } catch (error) {
         console.error("[research:persistence] save_failed", {
+          requestId,
           name: error && error.name,
           code: error && error.code,
           message: sanitizeDiagnosticMessage(error)
