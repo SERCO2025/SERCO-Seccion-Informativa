@@ -48,9 +48,9 @@ async function loadApprovedArticleAssets({ versionIds, supabaseUrl, secretKey, f
       headers: { apikey: secretKey, Authorization: "Bearer " + secretKey, Accept: "application/json" },
       signal: AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined
     });
-    if (!response.ok) return byArticle;
+    if (!response.ok) return byVersion;
     const rows = await response.json();
-    if (!Array.isArray(rows)) return byArticle;
+    if (!Array.isArray(rows)) return byVersion;
     for (const link of rows) {
       const media = Array.isArray(link.media_file) ? link.media_file[0] : link.media_file;
       if (!media || !APPROVED_MEDIA_RIGHTS.has(media.rights_status)) continue;
