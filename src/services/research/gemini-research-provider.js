@@ -83,6 +83,13 @@ function buildContextualSearchQuery(query) {
       "Distingue el procedimiento técnico de medición, los aspectos registrales y los efectos jurídicos; prioriza fuentes oficiales, catastrales, académicas y normativa aplicable."
     ].join(" ");
   }
+  if (/\b(zapatas?|zapata\s+de\s+cimentacion|cimentaciones?)\b/.test(normalized)) {
+    return [
+      query,
+      "Contexto exclusivo de ingeniería civil y construcción: zapata de cimentación, cimentación superficial, zapata aislada, corrida o combinada, transmisión de cargas de columnas y muros al terreno, capacidad portante, dimensiones, desplante, concreto reforzado y estudio geotécnico.",
+      "Descarta acepciones de calzado, zapatos, náutica, embarcaciones, apellidos y peluquería. Prioriza normas, universidades, organismos técnicos y documentación de ingeniería estructural y geotécnica."
+    ].join(" ");
+  }
   if (/\bvarillas?\b/.test(normalized) &&
       !/\b(zahori(?:es)?|radiestesia|adivinacion|buscar agua|encontrar agua|localizar agua|busqueda de agua|agua subterranea|soldadura|electrodo)\b/.test(normalized)) {
     return [
@@ -111,6 +118,19 @@ function isClearlyDowsingResult(source) {
   if (/\b(zahori(?:es)?|radiestesia|adivinacion)\b/.test(title)) return true;
   return /\b(zahori(?:es)?|radiestesia|adivinacion)\b/.test(content) &&
     /\b(agua|pozos?|acuifero)\b/.test(content);
+}
+
+function isOffTopicZapataResult(source) {
+  const normalize = (value) => String(value || "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const title = normalize(source && source.title);
+  const content = normalize(source && source.content);
+  const combined = title + " " + content;
+  const hasZapata = /\bzapatas?\b/.test(combined);
+  if (!hasZapata) return true;
+  const technicalContext = /\b(cimentacion|cimiento|columna|concreto|hormigon|estructura|estructural|carga|terreno|suelo|desplante|fundacion|losa|armado|acero|edificio|construccion|obra|ingenieria|civil|capacidad portante|zapata aislada|zapata corrida|zapata combinada)\b/.test(combined);
+  const offTopicTitle = /\b(calzado|zapatos?|tacones?|barcos?|embarcaciones?|nautica|peluqueria|peluquero|estilista|corte de pelo|apellido|diccionario)\b/.test(title);
+  return offTopicTitle || !technicalContext;
 }
 
 function isExcludedResearchSource(source) {
@@ -220,6 +240,7 @@ function selectUsableResearchResults(results, query = "") {
       typeof source.content === "string" && source.content.trim() &&
       !isExcludedResearchSource(source) &&
       !isOffTopicConstructionResult(source) &&
+      (!/\bzapatas?\b/i.test(String(query || "")) || !isOffTopicZapataResult(source)) &&
       (!excludeDowsing || !isClearlyDowsingResult(source))
     );
   candidates.sort((a, b) => {
@@ -631,6 +652,7 @@ module.exports = {
   isClearlyDowsingResult,
   isExcludedResearchSource,
   isOffTopicConstructionResult,
+  isOffTopicZapataResult,
   getResearchSourceQuality,
   selectUsableResearchResults,
   validateClaimEvidence,
