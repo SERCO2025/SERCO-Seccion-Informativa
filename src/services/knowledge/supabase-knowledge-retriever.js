@@ -103,7 +103,7 @@ async function loadApprovedArticleAssets({ versionIds, supabaseUrl, secretKey, f
 async function loadPublishedStoredAnswers({ articleIds, supabaseUrl, secretKey, fetchImpl, timeoutMs }) {
   const ids = [...new Set(articleIds.filter(id => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)))];
   const byArticle = new Map();
-  if (!ids.length) return byVersion;
+  if (!ids.length) return byArticle;
 
   try {
     const params = new URLSearchParams();
