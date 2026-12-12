@@ -144,17 +144,18 @@ module.exports = async function editorApi(req, res) {
         const articles = await supabaseRest("/rest/v1/articles?select=*&id=eq." + encodeURIComponent(id) + "&limit=1");
         if (!articles.length) return send(res, 404, { error: { code: "NOT_FOUND", message: "No se encontró la publicación." } });
         const article = articles[0];
-        const [versions,sources,assets,categories,tags,relations,researchRecords] = await Promise.all([
-          supabaseRest("/rest/v1/article_versions?select=*&article_id=eq." + article.id + "&order=version_number.desc"),
-          supabaseRest("/rest/v1/article_sources?select=*&article_id=eq." + article.id),
-          supabaseRest("/rest/v1/article_assets?select=*&article_id=eq." + article.id),
-          supabaseRest("/rest/v1/article_categories?select=category:categories(*)&article_id=eq." + article.id),
-          supabaseRest("/rest/v1/article_tags?select=tag:tags(*)&article_id=eq." + article.id),
-          supabaseRest("/rest/v1/article_relations?select=relation_type,related:articles!article_relations_related_article_id_fkey(public_id,title)&article_id=eq." + article.id),
+        const versions = await supabaseRest("/rest/v1/article_versions?select=*&article_id=eq." + article.id + "&order=version_number.desc");
+        const activeVersion = versions[0] || null;
+        const [sources,assets,categories,tags,relations,researchRecords] = activeVersion ? await Promise.all([
+          supabaseRest("/rest/v1/article_version_sources?select=*&article_version_id=eq." + activeVersion.id + "&order=created_at.asc"),
+          supabaseRest("/rest/v1/article_version_assets?select=*&article_version_id=eq." + activeVersion.id + "&order=created_at.asc"),
+          supabaseRest("/rest/v1/article_version_categories?select=is_primary,category:categories(*)&article_version_id=eq." + activeVersion.id),
+          supabaseRest("/rest/v1/article_version_tags?select=tag:tags(*)&article_version_id=eq." + activeVersion.id),
+          supabaseRest("/rest/v1/article_version_relations?select=relation_type,related:articles!article_version_relations_related_article_id_fkey(public_id,title)&article_version_id=eq." + activeVersion.id),
           article.origin === "ai_research"
             ? supabaseRest("/rest/v1/rpc/get_article_research_records", { method: "POST", body: { p_article_id: article.id } })
             : Promise.resolve([])
-        ]);
+        ]) : [[],[],[],[],[],[]];
         return send(res,200,{
           article,versions,sources,assets,categories:categories.map(x=>x.category),
           tags:tags.map(x=>x.tag),relations,
@@ -166,6 +167,20 @@ module.exports = async function editorApi(req, res) {
     }
     if (req.method === "POST") {
       const body = parseBody(req);
+      if (body.action === "approve_version" || body.action === "publish_version") {
+        const articleId = String(body.article_id || "");
+        const versionId = String(body.version_id || "");
+        const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        if (!uuid.test(articleId) || !uuid.test(versionId)) {
+          return send(res, 400, { error: { code: "INVALID_VERSION_TARGET", message: "Identificador de publicación o versión no válido." } });
+        }
+        const action = body.action === "approve_version" ? "approve_article_version" : "publish_article_version";
+        const args = body.action === "approve_version"
+          ? { p_article_id: articleId, p_version_id: versionId, p_actor_id: user.id, p_reason: String(body.reason || "").trim() || null }
+          : { p_article_id: articleId, p_version_id: versionId, p_actor_id: user.id };
+        const result = await supabaseRest("/rest/v1/rpc/" + action, { method: "POST", body: args });
+        return send(res, 200, { result });
+      }
       if (body.action === "reserve") {
         const articleId = String(body.article_id || "");
         if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(articleId)) {
