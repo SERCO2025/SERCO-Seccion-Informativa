@@ -249,3 +249,53 @@ test("no inicia la verificación cuando la solicitud ya agotó su presupuesto", 
   assert.equal(result.passed, false);
   assert.equal(result.code, "VERIFIER_DEADLINE_EXCEEDED");
 });
+
+
+test("usa un segundo proveedor independiente dentro del presupuesto por intento", async () => {
+  let clock = 0;
+  const calls = [];
+  const verifier = createClaimEvidenceVerifier({
+    now: () => clock,
+    totalTimeoutMs: 22000,
+    perProviderTimeoutMs: 10000,
+    providers: [
+      {
+        provider: "gemini",
+        configured: true,
+        async generate(prompt, query, selectedSources, requestOptions) {
+          calls.push(["gemini", requestOptions.timeoutMs]);
+          clock += 10000;
+          throw Object.assign(new Error("timeout"), { code: "PROVIDER_TIMEOUT" });
+        }
+      },
+      {
+        provider: "groq",
+        configured: true,
+        async generate() {
+          calls.push(["groq", 0]);
+          return { raw: JSON.stringify({ claims: supportedItems() }) };
+        }
+      },
+      {
+        provider: "cloudflare-workers-ai",
+        configured: true,
+        async generate(prompt, query, selectedSources, requestOptions) {
+          calls.push(["cloudflare-workers-ai", requestOptions.timeoutMs]);
+          return { raw: JSON.stringify({ claims: supportedItems() }) };
+        }
+      }
+    ]
+  });
+  const result = await verifier.verify({
+    query: "Consulta técnica",
+    answerProvider: "groq",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Puede apoyarse en columnas o muros [1].",
+    sources,
+    timeoutMs: 22000
+  });
+  assert.deepEqual(calls, [["gemini", 10000], ["cloudflare-workers-ai", 10000]]);
+  assert.equal(result.passed, true);
+  assert.equal(result.provider, "cloudflare-workers-ai");
+  assert.equal(result.attempts.length, 1);
+});
