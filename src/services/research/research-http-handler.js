@@ -1,5 +1,7 @@
 "use strict";
 
+const { randomUUID } = require("node:crypto");
+
 const {
   validateResearchRequest,
   ResearchConfigurationError,
@@ -63,6 +65,10 @@ function createResearchHttpHandler(provider, options = {}) {
       return send(res, status, { error: { code: error.code || "INVALID_REQUEST", message: error.message } });
     }
 
+    const requestId = randomUUID();
+    const platformRequestId = typeof (req.headers && req.headers["x-vercel-id"]) === "string"
+      ? req.headers["x-vercel-id"].slice(0, 160)
+      : null;
     let reservation = null;
     if (typeof options.beforeResearch === "function") {
       try {
@@ -77,6 +83,8 @@ function createResearchHttpHandler(provider, options = {}) {
         }
       } catch (error) {
         console.error("[research:http] quota_reservation_failed", {
+          requestId,
+          platformRequestId,
           name: error && error.name,
           code: error && error.code
         });
@@ -92,7 +100,7 @@ function createResearchHttpHandler(provider, options = {}) {
     }
 
     try {
-      console.info("[research:http] request_accepted");
+      console.info("[research:http] request_accepted", { requestId, platformRequestId });
       const result = await provider.research({ query });
       if (reservation && reservation.reservationId && typeof options.onResearchSuccess === "function") {
         try {
@@ -115,11 +123,14 @@ function createResearchHttpHandler(provider, options = {}) {
         ? "completed"
         : result.status === "completed" ? "verification_failed" : result.status;
       console.info("[research:http] request_completed", {
+        requestId,
+        platformRequestId,
         sourceCount: Array.isArray(result.sources) ? result.sources.length : 0,
         persistence: result.persistence || "unknown",
         independentlyVerified
       });
       return send(res, 200, {
+        requestId,
         status: publicStatus,
         query: result.query,
         ...(independentlyVerified ? {
@@ -146,7 +157,7 @@ function createResearchHttpHandler(provider, options = {}) {
       if (reservation && reservation.reservationId && typeof options.onResearchFailure === "function") {
         try {
           await options.onResearchFailure(reservation, error);
-          console.info("[research:http] quota_released_after_failure");
+          console.info("[research:http] quota_released_after_failure", { requestId, platformRequestId });
         } catch (releaseError) {
           console.error("[research:http] quota_release_failed", {
             name: releaseError && releaseError.name,
@@ -155,16 +166,16 @@ function createResearchHttpHandler(provider, options = {}) {
         }
       }
       console.error("[research:http] request_failed", {
+        requestId,
+        platformRequestId,
         name: error && error.name,
-        code: error && error.code,
-        message: error && typeof error.message === "string"
-          ? error.message.replace(/[\r\n]+/g, " ").slice(0, 500)
-          : "Error sin mensaje"
+        code: error && typeof error.code === "string" ? error.code : "UNCLASSIFIED_ERROR"
       });
       if (error instanceof ResearchConfigurationError || error instanceof TavilyConfigurationError) {
         return send(res, 503, {
           error: {
             code: error.code,
+            requestId,
             message: "El servicio de investigación no está configurado correctamente."
           }
         });
@@ -177,11 +188,12 @@ function createResearchHttpHandler(provider, options = {}) {
         return send(res, status, {
           error: {
             code: providerLimited ? "RESEARCH_PROVIDER_RATE_LIMITED" : error.code,
+            requestId,
             message: "No fue posible completar la investigación en este momento."
           }
         });
       }
-      return send(res, 500, { error: { code: "INTERNAL_ERROR", message: "Ocurrió un error interno." } });
+      return send(res, 500, { error: { code: "INTERNAL_ERROR", requestId, message: "Ocurrió un error interno." } });
     }
   };
 }
