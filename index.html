@@ -44,7 +44,7 @@ button:disabled{opacity:.55;cursor:wait}.panel{max-width:820px;margin:18px auto 
 <button id="researchNo" class="secondary" type="button">No, gracias</button>
 </div></section>
 <section class="research hidden" id="researchPanel">
-<div class="meta">INVESTIGACIÓN EXTERNA · TAVILY + GEMINI · NO ES CONTENIDO OFICIAL SERCO</div>
+<div class="meta" id="researchMeta">INVESTIGACIÓN EXTERNA · TAVILY + IA · NO ES CONTENIDO OFICIAL SERCO</div>
 <h2>Respuesta complementaria</h2><p id="researchReport"></p>
 <button id="expandedAnswerToggle" class="secondary" type="button">Ver explicación ampliada</button>
 <div id="expandedAnswerPanel" class="hidden"><h2>Explicación ampliada</h2><p id="expandedAnswer"></p></div>
@@ -63,6 +63,7 @@ const officialMeta=el("officialMeta"),officialText=el("officialText"),officialSo
 const officialMedia=el("officialMedia"),officialMediaGrid=el("officialMediaGrid");
 const consent=el("consentPanel"),consentText=el("consentText"),yes=el("researchYes"),no=el("researchNo");
 const research=el("researchPanel"),report=el("researchReport"),expandedAnswer=el("expandedAnswer"),expandedAnswerPanel=el("expandedAnswerPanel"),expandedAnswerToggle=el("expandedAnswerToggle"),sources=el("researchSources"),status=el("status");
+const researchMeta=el("researchMeta");
 let pendingQuery="",researchAllowed=false,researchProviderLimited=false;
 try{researchProviderLimited=sessionStorage.getItem("sercoResearchProviderLimited")==="1"}catch{}
 function show(node){node.classList.remove("hidden")}
@@ -179,6 +180,12 @@ officialExpandedToggle.addEventListener("click",()=>{
    throw new Error("El servidor no entregó fuentes externas utilizables.");
   }
   const resultStatus=String(result.status||"").toLowerCase();
+  const answerProvider=String(result.answerProvider||"").toLowerCase();
+  const providerNames={"gemini":"GEMINI","groq":"GROQ","cloudflare-workers-ai":"CLOUDFLARE WORKERS AI"};
+  const providerLabel=providerNames[answerProvider]||"IA";
+  researchMeta.textContent="INVESTIGACIÓN EXTERNA · TAVILY + "+providerLabel+
+   (typeof result.model==="string"&&result.model.trim()?" · "+result.model.trim():"")+
+   " · NO ES CONTENIDO OFICIAL SERCO";
   const hasVerifiedAnswer=resultStatus==="completed"&&
    typeof result.visitorAnswer==="string"&&result.visitorAnswer.trim()&&
    typeof result.expandedAnswer==="string"&&result.expandedAnswer.trim();
