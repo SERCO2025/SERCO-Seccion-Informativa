@@ -162,8 +162,11 @@ module.exports = async function editorMediaLibrary(req, res) {
         return send(res, 422, { error: { code: "INVALID_RIGHTS_REVIEW", message: "Para autorizar un recurso se requieren procedencia HTTP/HTTPS, licencia o permiso, texto alternativo, descripción y palabras clave." } });
       }
       if (!APPROVED_RIGHTS.has(rightsStatus)) {
-        const links = await rest("/rest/v1/article_asset_links?select=id&media_file_id=eq." + encodeURIComponent(id) + "&limit=1");
-        if (links.length) return send(res, 409, { error: { code: "MEDIA_STILL_LINKED", message: "Primero retira este recurso de las publicaciones que lo utilizan." } });
+        const [legacyLinks,versionLinks] = await Promise.all([
+          rest("/rest/v1/article_asset_links?select=id&media_file_id=eq." + encodeURIComponent(id) + "&limit=1"),
+          rest("/rest/v1/article_version_media_links?select=id&media_file_id=eq." + encodeURIComponent(id) + "&limit=1")
+        ]);
+        if (legacyLinks.length || versionLinks.length) return send(res, 409, { error: { code: "MEDIA_STILL_LINKED", message: "Este recurso está asociado a una o más versiones editoriales. No se puede retirar su autorización mientras existan esas asociaciones." } });
       }
       const rows = await rest("/rest/v1/media_files?id=eq." + encodeURIComponent(id), {
         method: "PATCH",
@@ -183,13 +186,7 @@ module.exports = async function editorMediaLibrary(req, res) {
     }
 
     if (body.action === "replace_links") {
-      const articleId = String(body.article_id || "").trim();
-      const links = Array.isArray(body.links) ? body.links : [];
-      const result = await rest("/rest/v1/rpc/replace_article_asset_links", {
-        method: "POST",
-        body: { p_article_id: articleId, p_links: links }
-      });
-      return send(res, 200, result);
+      return send(res, 409, { error: { code: "VERSIONED_MEDIA_LINKS_REQUIRED", message: "Las asociaciones multimedia ahora se guardan junto con la versión editorial. Vuelve a guardar la versión desde el editor." } });
     }
 
     return send(res, 400, { error: { code: "INVALID_ACTION", message: "Acción de biblioteca no reconocida." } });
