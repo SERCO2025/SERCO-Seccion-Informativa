@@ -73,7 +73,7 @@ test("el guardado rechaza publicación directa y no llama a Supabase", async () 
 test("la migración guarda fuentes y recursos por versión y conserva el snapshot público al guardar revisión", () => {
   const migration = fs.readFileSync(path.join(
     __dirname,
-    "../supabase/migrations/20261211143000_atomic_editorial_version_persistence_and_publication.sql"
+    "../supabase/migrations/20261212032945_atomic_editorial_version_persistence_and_publication.sql"
   ), "utf8").toLowerCase();
 
   assert.match(migration, /insert into public\.article_version_sources/);
