@@ -112,7 +112,7 @@ async function post(url,body){
   error.status=response.status;
   throw error;
  }
- if(!response.ok){const error=new Error(data&&data.error&&data.error.message||"No fue posible completar la solicitud.");error.code=data&&data.error&&data.error.code||"REQUEST_FAILED";error.status=response.status;throw error;}
+ if(!response.ok){const error=new Error(data&&data.error&&data.error.message||"No fue posible completar la solicitud.");error.code=data&&data.error&&data.error.code||"REQUEST_FAILED";error.status=response.status;error.requestId=data&&data.error&&typeof data.error.requestId==="string"?data.error.requestId:null;throw error;}
  return data;
 }
 form.addEventListener("submit",async event=>{
@@ -221,7 +221,7 @@ officialExpandedToggle.addEventListener("click",()=>{
    busy(false,"La búsqueda externa no se completó porque Tavily alcanzó un límite temporal. Los motores de IA no recibieron fuentes para sintetizar.");
   }else{
    researchAllowed=false;consentText.textContent="La investigación externa no pudo completarse. La pregunta original se conserva. Puedes volver a intentarlo cuando el servicio esté disponible.";yes.textContent="Reintentar investigación";no.textContent="Cancelar";show(consent);
-   const diagnostic=[error&&error.code,error&&Number.isInteger(error.status)?"HTTP "+error.status:null].filter(Boolean).join(" · ");
+   const diagnostic=[error&&error.code,error&&Number.isInteger(error.status)?"HTTP "+error.status:null,error&&error.requestId?"ID "+error.requestId:null].filter(Boolean).join(" · ");
    busy(false,(error&&error.message||"No fue posible completar la investigación externa.")+(diagnostic?" ["+diagnostic+"]":""));
   }
  }
