@@ -101,11 +101,11 @@ function createResearchHttpHandler(provider, options = {}) {
 
     try {
       console.info("[research:http] request_accepted", { requestId, platformRequestId });
-      const result = await provider.research({ query });
+      const result = await provider.research({ query, requestId, platformRequestId });
       if (reservation && reservation.reservationId && typeof options.onResearchSuccess === "function") {
         try {
           await options.onResearchSuccess(reservation, result);
-          console.info("[research:http] quota_reservation_completed");
+          console.info("[research:http] quota_reservation_completed", { requestId, platformRequestId });
         } catch (completionError) {
           console.error("[research:http] quota_completion_failed", {
             name: completionError && completionError.name,
