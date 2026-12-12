@@ -179,17 +179,20 @@ module.exports = async function editorApi(req, res) {
     }
     if (req.method === "POST") {
       const body = parseBody(req);
-      if (body.action === "approve_version" || body.action === "publish_version") {
+      if (body.action === "approve_version" || body.action === "reject_version" || body.action === "publish_version") {
         const articleId = String(body.article_id || "");
         const versionId = String(body.version_id || "");
         const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
         if (!uuid.test(articleId) || !uuid.test(versionId)) {
           return send(res, 400, { error: { code: "INVALID_VERSION_TARGET", message: "Identificador de publicación o versión no válido." } });
         }
-        const action = body.action === "approve_version" ? "approve_article_version" : "publish_article_version";
+        const action = body.action === "approve_version" ? "approve_article_version"
+          : body.action === "reject_version" ? "reject_article_version" : "publish_article_version";
         const args = body.action === "approve_version"
           ? { p_article_id: articleId, p_version_id: versionId, p_actor_id: user.id, p_reason: String(body.reason || "").trim() || null }
-          : { p_article_id: articleId, p_version_id: versionId, p_actor_id: user.id };
+          : body.action === "reject_version"
+            ? { p_article_id: articleId, p_version_id: versionId, p_actor_id: user.id, p_reason: String(body.reason || "").trim() }
+            : { p_article_id: articleId, p_version_id: versionId, p_actor_id: user.id };
         const result = await supabaseRest("/rest/v1/rpc/" + action, { method: "POST", body: args });
         return send(res, 200, { result });
       }
@@ -268,6 +271,10 @@ module.exports = async function editorApi(req, res) {
     const workflowErrors = {
       VERSION_NOT_APPROVED: "Esta versión todavía no cuenta con aprobación editorial.",
       VERSION_NOT_APPROVABLE: "El estado actual de esta versión no permite aprobarla.",
+      VERSION_NOT_REJECTABLE: "El estado actual de esta versión no permite rechazarla.",
+      REJECTION_REASON_REQUIRED: "Escribe el motivo del rechazo para dejar constancia editorial.",
+      REJECTION_VERSION_NOT_LATEST: "Existe una versión más reciente. Recarga el documento antes de rechazar.",
+      REJECTION_ACTOR_REQUIRED: "No se pudo identificar al administrador que realiza el rechazo.",
       APPROVAL_VERSION_NOT_LATEST: "Existe una versión más reciente. Recarga el documento antes de aprobar.",
       PUBLICATION_VERSION_NOT_LATEST: "Existe una versión más reciente. Recarga el documento antes de publicar.",
       MEDIA_RIGHTS_NOT_APPROVED: "La versión contiene recursos multimedia cuyos derechos todavía no están aprobados.",
