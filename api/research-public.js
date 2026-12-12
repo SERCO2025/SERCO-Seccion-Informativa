@@ -10,7 +10,7 @@ const { getCitationOrder } = require("../src/services/research/citation-order");
 const { discoverPublisherMediaCandidates } = require("../src/services/publisher/media-candidate-discovery");
 
 const tavilySearchProvider = createTavilySearchProvider();
-const researchAdapters = createProviderAdapters();
+const researchAdapters = createProviderAdapters({ geminiTimeoutMs: 12000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 8000 });
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
 const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: researchAdapters, perProviderTimeoutMs: 10000, totalTimeoutMs: 22000 });
 const persistence = createArticlePersistence();
