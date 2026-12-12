@@ -58,7 +58,9 @@ test("envía consulta al proveedor y devuelve las respuestas pública y ampliada
     headers: {},
     body: { query: "Investigar especificaciones de concreto" }
   }, res);
-  assert.deepEqual(received, { query: "Investigar especificaciones de concreto" });
+  assert.equal(received.query, "Investigar especificaciones de concreto");
+  assert.match(received.requestId, /^[0-9a-f-]{36}$/i);
+  assert.equal(received.platformRequestId, null);
   assert.equal(res.statusCode, 200);
   assert.equal(res.payload.visitorAnswer, "Respuesta breve");
   assert.equal(res.payload.expandedAnswer, "Respuesta ampliada");
