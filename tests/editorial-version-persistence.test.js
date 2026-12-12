@@ -78,6 +78,10 @@ test("la migración guarda fuentes y recursos por versión y conserva el snapsho
 
   assert.match(migration, /insert into public\.article_version_sources/);
   assert.match(migration, /insert into public\.article_version_media_links/);
+  assert.match(migration, /source_url,author,license,keywords,category,captured_at,metadata,rights_status/);
+  assert.match(migration, /metadata\|\|jsonb_build_object\('rights_status',rights_status\),rights_status/);
+  assert.match(migration, /metadata=excluded\.metadata,rights_status=excluded\.rights_status/);
+  assert.match(migration, /al menos una palabra clave/);
   assert.match(migration, /published_version_id is null/);
   assert.match(migration, /workflow_status='approved'/);
   assert.match(migration, /create or replace function public\.reject_article_version/);
