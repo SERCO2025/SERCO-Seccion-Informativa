@@ -12,7 +12,8 @@ const { discoverPublisherMediaCandidates } = require("../src/services/publisher/
 const tavilySearchProvider = createTavilySearchProvider();
 const researchAdapters = createProviderAdapters({ geminiTimeoutMs: 12000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 8000 });
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
-const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: researchAdapters, perProviderTimeoutMs: 10000, totalTimeoutMs: 22000 });
+// Amplía la verificación independiente sin rebasar el presupuesto dinámico de 55 s (5 s reservados para persistencia y respuesta).
+const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: researchAdapters, perProviderTimeoutMs: 14000, totalTimeoutMs: 30000 });
 const persistence = createArticlePersistence();
 
 function escapeHtml(value) {
