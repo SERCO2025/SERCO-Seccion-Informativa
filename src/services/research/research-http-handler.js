@@ -133,6 +133,8 @@ function createResearchHttpHandler(provider, options = {}) {
         requestId,
         status: publicStatus,
         query: result.query,
+        answerProvider: typeof result.answerProvider === "string" ? result.answerProvider : null,
+        model: typeof result.model === "string" ? result.model : null,
         ...(independentlyVerified ? {
           visitorAnswer: result.visitorAnswer,
           expandedAnswer: result.expandedAnswer
