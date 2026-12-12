@@ -618,8 +618,9 @@ function createSequentialResearchProvider(options = {}) {
         throw new ResearchSynthesisError("El proveedor de búsqueda Tavily no está configurado.", "RESEARCH_NOT_CONFIGURED");
       }
 
+      const requestId = typeof input?.requestId === "string" ? input.requestId : null;
       const searchQuery = buildContextualSearchQuery(query);
-      const searchResult = await searchProvider.search({ query: searchQuery });
+      const searchResult = await searchProvider.search({ query: searchQuery, requestId });
       const usableResults = selectUsableResearchResults(searchResult.results, query);
       if (!usableResults.length) {
         throw new ResearchSynthesisError("La búsqueda no devolvió fuentes web utilizables.", "NO_USABLE_SOURCE_CONTENT");
@@ -683,13 +684,14 @@ function createSequentialResearchProvider(options = {}) {
         let generated = null;
         const providerStartedAt = Date.now();
         try {
-          console.info("[research:failover] provider_started", { provider: adapter.provider, model: adapter.model || null });
+          console.info("[research:failover] provider_started", { requestId, provider: adapter.provider, model: adapter.model || null });
           generated = await adapter.generate(prompt, query, sources);
           if (generated && String(generated.finishReason || "").toLowerCase() === "length") {
             throw new ResearchSynthesisError("La salida alcanzó el límite de tokens del proveedor.", "PROVIDER_OUTPUT_TRUNCATED", "FINISH_REASON_LENGTH");
           }
           const parsed = parseResearchOutput(generated && generated.raw, sources.length);
           console.info("[research:failover] provider_completed", {
+            requestId,
             provider: adapter.provider,
             fallbackCount: attempts.length,
             sourceCount: sources.length,
@@ -734,6 +736,7 @@ function createSequentialResearchProvider(options = {}) {
             durationMs: Date.now() - providerStartedAt
           });
           console.warn("[research:failover] provider_failed", {
+            requestId,
             provider: adapter.provider,
             code: error && typeof error.code === "string" ? error.code : "PROVIDER_ERROR",
             subcode: error && typeof error.subcode === "string" ? error.subcode : null,
@@ -745,7 +748,7 @@ function createSequentialResearchProvider(options = {}) {
       }
 
       const allUnconfigured = attempts.length > 0 && attempts.every((item) => item.code === "PROVIDER_NOT_CONFIGURED");
-      console.warn("[research:failover] all_providers_exhausted", { attemptCount: attempts.length, sourceCount: sources.length });
+      console.warn("[research:failover] all_providers_exhausted", { requestId, attemptCount: attempts.length, sourceCount: sources.length });
       return {
         status: "sources_only",
         provider: "tavily",
