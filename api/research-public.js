@@ -151,6 +151,16 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       if (verification.passed === true && !verificationIsIndependent) {
         verification = { ...verification, passed: false, code: "VERIFIER_NOT_INDEPENDENT" };
       }
+      const verificationDurationMs = Date.now() - verificationStartedAt;
+      const verificationAttempts = Array.isArray(verification.attempts)
+        ? verification.attempts.map((attempt) => ({
+          provider: attempt && attempt.provider || null,
+          model: attempt && attempt.model || null,
+          code: attempt && attempt.code || null,
+          durationMs: Number.isFinite(attempt && attempt.durationMs) ? attempt.durationMs : null,
+          timeoutMs: Number.isFinite(attempt && attempt.timeoutMs) ? attempt.timeoutMs : null
+        }))
+        : [];
       console.info("[research:verification] completed", {
         requestId,
         passed: verificationIsIndependent,
@@ -159,7 +169,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         model: verification.model || null,
         method: verification.method || null,
         errorCode: verification.errorCode || null,
-        durationMs: Date.now() - verificationStartedAt,
+        durationMs: verificationDurationMs,
         providerDurationMs: Number.isFinite(verification.durationMs) ? verification.durationMs : null,
         attempts: Array.isArray(verification.attempts)
           ? verification.attempts.map((attempt) => ({
@@ -297,6 +307,10 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
                 verification_provider: verification.provider || null,
                 verification_model: verification.model || null,
                 verification_method: verification.method || null,
+                verification_code: verification.code || null,
+                verification_error_code: verification.errorCode || null,
+                verification_duration_ms: verificationDurationMs,
+                verification_attempts: verificationAttempts,
                 media_candidates: mediaCandidates,
                 researched_at: researchDate
               }
