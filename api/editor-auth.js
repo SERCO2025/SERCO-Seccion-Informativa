@@ -11,7 +11,7 @@ function reply(res, status, payload) {
 }
 function cookieToken(req) {
   const raw = String(req.headers && req.headers.cookie || "");
-  const match = raw.match(/(?:^|;\\s*)serco_editor_session=([^;]+)/);
+  const match = raw.match(/(?:^|;\s*)serco_editor_session=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : "";
 }
 function setSessionCookie(res, token, maxAge) {
