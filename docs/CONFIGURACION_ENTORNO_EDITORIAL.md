@@ -45,3 +45,17 @@ Después de guardar las variables:
 - No poner claves secretas en `index.html`, `editor-login.html` ni `src/private/dashboard.html`.
 - El bucket `serco-publicaciones` es privado. Los archivos públicos se entregan mediante URLs firmadas y solo si pertenecen a una publicación vigente.
 - El bucket corporativo `serco-media` permanece separado.
+
+## Recuperación de contraseña editorial
+La recuperación debe solicitarse desde `/editor-login.html`, usando el botón **Olvidé mi contraseña**. Ese flujo llama al endpoint del servidor y fija como destino `/editor-reset-password.html` en el mismo dominio HTTPS de Vercel. No usar el botón manual “Send email to recovery” del Dashboard de Supabase para las pruebas de la aplicación: ese envío toma el Site URL global y puede regresar a la raíz si no se configura una ruta específica.
+
+En Supabase → Authentication → URL Configuration, la lista Redirect URLs debe permitir la dirección de la aplicación con la ruta `/editor-reset-password.html` (la regla `https://<dominio-vercel>/**` ya cubre esa ruta si corresponde al dominio activo). El formulario exige 12 caracteres como mínimo; el servidor valida el token de recuperación contra Supabase Auth y confirma que pertenece a `SERCO_ADMIN_EMAIL` antes de actualizar la contraseña. No requiere `SUPABASE_SECRET_KEY`.
+
+Después de desplegar esta versión:
+1. Abrir `/editor-login.html` en el dominio Vercel activo.
+2. Escribir el correo administrado y pulsar **Olvidé mi contraseña**.
+3. Abrir el correo más reciente y seguir el enlace.
+4. Confirmar que aparece `/editor-reset-password.html`, establecer la contraseña y volver al acceso.
+5. Iniciar sesión con la contraseña nueva.
+
+No reutilizar enlaces de recuperación anteriores: son de un solo uso y pueden haber expirado.
