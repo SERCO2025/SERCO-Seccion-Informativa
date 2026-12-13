@@ -23,3 +23,20 @@ test("detecta referencias a videos MP4 y reproductores YouTube o Vimeo",()=>{
  assert.ok(candidates.every(item=>item.media_type==="video"));
  assert.ok(candidates.every(item=>item.rights_status==="unverified"&&item.publication_allowed===false));
 });
+
+test("rechaza imágenes ajenas aunque el título de la página coincida con el tema",()=>{
+ const source={title:"Terraplén y compactación de suelos",url:"https://obra.example/terraplen",images:[
+  {url:"https://cdn.obra.example/naturaleza-verde.jpg",description:"Paisaje verde y vegetación"},
+  {url:"https://cdn.obra.example/sello-iso-9001.png",description:"Certificación de calidad"}
+ ]};
+ const candidates=discoverPublisherMediaCandidates([source],{topic:"terraplén",focus:"terraplén vial",query:"construcción de terraplenes"});
+ assert.equal(candidates.length,0);
+});
+test("acepta imagen cuando su propio nombre aporta evidencia temática",()=>{
+ const source={title:"Artículo de ingeniería civil",url:"https://obra.example/articulo",images:[
+  {url:"https://cdn.obra.example/compactacion-terraplen-por-tongadas.jpg",description:""}
+ ]};
+ const candidates=discoverPublisherMediaCandidates([source],{topic:"terraplén",focus:"terraplén vial",query:"construcción de terraplenes"});
+ assert.equal(candidates.length,1);
+ assert.ok(candidates[0].matched_topic_terms.includes("terraplen"));
+});
