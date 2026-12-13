@@ -31,13 +31,26 @@ button{width:100%;margin-top:20px;padding:12px 14px;border:1px solid var(--teal)
   <label for="password">Contraseña</label>
   <input id="password" type="password" autocomplete="current-password" placeholder="Contraseña" required>
   <button id="submit" type="submit">Entrar al centro editorial</button>
+  <button id="recover" type="button" style="margin-top:10px;background:#fff;color:var(--teal);border-color:#d8e5e4">Olvidé mi contraseña</button>
   <div id="error" role="alert"></div>
  </form>
  <div class="foot">Acceso restringido · Autenticación protegida por Supabase</div>
 </main>
 <script>
 "use strict";
-const form=document.getElementById("login"),button=document.getElementById("submit"),error=document.getElementById("error");
+const form=document.getElementById("login"),button=document.getElementById("submit"),recover=document.getElementById("recover"),error=document.getElementById("error");
+recover.addEventListener("click",async()=>{
+ const email=document.getElementById("email").value.trim();
+ if(!email){error.textContent="Escribe primero el correo de la cuenta autorizada.";error.classList.add("show");return;}
+ recover.disabled=true;recover.textContent="Solicitando recuperación…";error.classList.remove("show");
+ try{
+  const response=await fetch("/api/editor-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"request_recovery",email})});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error&&data.error.message||"No fue posible solicitar la recuperación.");
+  error.textContent=data.message||"Si el correo corresponde a la cuenta autorizada, recibirás instrucciones.";error.classList.add("show");
+ }catch(err){error.textContent=err.message;error.classList.add("show");}
+ finally{recover.disabled=false;recover.textContent="Olvidé mi contraseña";}
+});
 form.addEventListener("submit",async event=>{
  event.preventDefault();button.disabled=true;button.textContent="Verificando acceso…";error.classList.remove("show");
  try{
