@@ -10,10 +10,11 @@ const { getCitationOrder } = require("../src/services/research/citation-order");
 const { discoverPublisherMediaCandidates } = require("../src/services/publisher/media-candidate-discovery");
 
 const tavilySearchProvider = createTavilySearchProvider();
-const researchAdapters = createProviderAdapters({ geminiTimeoutMs: 12000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 8000 });
+const researchAdapters = createProviderAdapters({ geminiTimeoutMs: 8000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 8000 });
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
-// Amplía la verificación independiente sin rebasar el presupuesto dinámico de 55 s (5 s reservados para persistencia y respuesta).
-const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: researchAdapters, perProviderTimeoutMs: 14000, totalTimeoutMs: 30000 });
+// Acorta el primer intento de síntesis para reservar más tiempo a la verificación independiente.
+// Cloudflare se prueba primero como verificador; Gemini conserva el segundo intento independiente.
+const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: [researchAdapters.find((item) => item.provider === "cloudflare-workers-ai"), researchAdapters.find((item) => item.provider === "gemini")].filter(Boolean), perProviderTimeoutMs: 14000, totalTimeoutMs: 30000 });
 const persistence = createArticlePersistence();
 
 function escapeHtml(value) {
