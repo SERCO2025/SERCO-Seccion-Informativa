@@ -1057,6 +1057,32 @@ test("exige una clasificación semántica completa para cada fuente", () => {
   assert.throws(() => parseResearchOutputCore(JSON.stringify(incomplete), 2), { code: "INVALID_RESEARCH_OUTPUT", subcode: "SOURCE_RELEVANCE_COVERAGE_MISMATCH" });
 });
 
+
+test("detiene el failover y conserva el diagnóstico cuando ninguna fuente es pertinente", async () => {
+  const calls = [];
+  const noRelevant = JSON.stringify({
+    internalReport: "La evidencia recuperada no permite responder la consulta.",
+    visitorAnswer: "No se encontró evidencia directamente pertinente en las fuentes recuperadas.",
+    expandedAnswer: "Las páginas disponibles no permiten establecer una respuesta técnica confiable.",
+    sourceRelevance: [
+      { sourceId: 1, classification: "related_insufficient", reason: "La página aborda un tema cercano, pero no responde lo preguntado." }
+    ],
+    claimEvidence: []
+  });
+  const provider = createSequentialResearchProvider({
+    searchProvider: searchProvider({ count: 0 }),
+    providers: [
+      adapter("gemini", async () => { calls.push("gemini"); return { raw: noRelevant }; }),
+      adapter("groq", async () => { calls.push("groq"); return { raw: rawResult }; })
+    ]
+  });
+  const result = await provider.research({ query: "¿Quién es Peralta?" });
+  assert.deepEqual(calls, ["gemini"]);
+  assert.equal(result.status, "sources_only");
+  assert.equal(result.fallbackReason, "no_relevant_research_source");
+  assert.equal(result.sourceRelevance[0].classification, "related_insufficient");
+});
+
 test("impide citar fuentes relacionadas pero insuficientes o irrelevantes", () => {
   const raw = JSON.stringify({
     internalReport: "Informe editorial con referencias [1] y [2].",
