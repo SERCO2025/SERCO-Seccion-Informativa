@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const {
   PROVIDER_ORDER,
   DEFAULT_MODELS,
-  parseResearchOutput,
+  parseResearchOutput: parseResearchOutputCore,
   diagnoseClaimEvidenceSchema,
   validateClaimEvidenceAgainstSections,
   buildResearchPrompt,
@@ -22,12 +22,30 @@ const rawResult = JSON.stringify({
   internalReport: "Informe documental con referencia [1].",
   visitorAnswer: "Respuesta sustentada en la fuente [1].",
   expandedAnswer: "Explicación ampliada con referencia [1].",
+  sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta de prueba." }],
   claimEvidence: [
     { section: "internalReport", claim: "Informe documental con referencia [1].", assessment: "supported", sourceIds: [1] },
     { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente [1].", assessment: "supported", sourceIds: [1] },
     { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
   ]
 });
+
+function parseResearchOutput(raw, sourceCount) {
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed) && parsed.sourceRelevance === undefined) {
+        parsed.sourceRelevance = Array.from({ length: sourceCount }, (_, index) => ({
+          sourceId: index + 1,
+          classification: "direct",
+          reason: "La fuente aborda directamente la consulta de prueba."
+        }));
+        raw = JSON.stringify(parsed);
+      }
+    } catch { /* El parser central clasifica JSON inválido. */ }
+  }
+  return parseResearchOutputCore(raw, sourceCount);
+}
 
 function adapter(provider, generate, configured = true) {
   return { provider, model: provider + "-test", configured, generate };
@@ -656,7 +674,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.equal(calls[1].body.response_format.json_schema.strict, true);
   assert.equal(calls[1].body.response_format.json_schema.schema.additionalProperties, false);
   assert.deepEqual(calls[1].body.response_format.json_schema.schema.required, [
-    "internalReport", "visitorAnswer", "expandedAnswer", "claimEvidence"
+    "internalReport", "visitorAnswer", "expandedAnswer", "sourceRelevance", "claimEvidence"
   ]);
   assert.equal(calls[1].body.max_completion_tokens, 12000);
   assert.equal(calls[1].body.reasoning_effort, "low");
@@ -1015,6 +1033,59 @@ test("ignora mayúsculas y minúsculas al reconocer términos en todas las consu
   const surname = buildContextualSearchQuery("¿Quién es Peralta?");
   assert.doesNotMatch(surname, /peralte estructural|peralte vial/i);
   assert.match(surname, /¿Quién es Peralta\?/);
+});
+
+
+test("exige una clasificación semántica completa para cada fuente", () => {
+  const valid = {
+    internalReport: "Informe editorial sin afirmaciones adicionales.",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "La función de la trabe depende del sistema estructural [1].",
+    sourceRelevance: [
+      { sourceId: 1, classification: "direct", reason: "El contenido explica el comportamiento de una trabe." },
+      { sourceId: 2, classification: "related_insufficient", reason: "Aborda estructuras, pero no resuelve la consulta." }
+    ],
+    claimEvidence: [
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "La función de la trabe depende del sistema estructural [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  };
+  assert.doesNotThrow(() => parseResearchOutputCore(JSON.stringify(valid), 2));
+  const missing = { ...valid }; delete missing.sourceRelevance;
+  assert.throws(() => parseResearchOutputCore(JSON.stringify(missing), 2), { code: "INVALID_RESEARCH_OUTPUT", subcode: "SOURCE_RELEVANCE_NOT_ARRAY" });
+  const incomplete = { ...valid, sourceRelevance: [valid.sourceRelevance[0]] };
+  assert.throws(() => parseResearchOutputCore(JSON.stringify(incomplete), 2), { code: "INVALID_RESEARCH_OUTPUT", subcode: "SOURCE_RELEVANCE_COVERAGE_MISMATCH" });
+});
+
+test("impide citar fuentes relacionadas pero insuficientes o irrelevantes", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe editorial con referencias [1] y [2].",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "La función depende del sistema estructural [1].",
+    sourceRelevance: [
+      { sourceId: 1, classification: "direct", reason: "El contenido explica directamente el elemento estructural." },
+      { sourceId: 2, classification: "irrelevant", reason: "El contenido trata de un apellido y no del concepto técnico." }
+    ],
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe editorial con referencias [1] y [2].", assessment: "supported", sourceIds: [1, 2] },
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "La función depende del sistema estructural [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  assert.throws(() => parseResearchOutputCore(raw, 2), { code: "INVALID_RESEARCH_CITATION", subcode: "CITATION_USES_NON_DIRECT_SOURCE" });
+});
+
+test("detiene la síntesis cuando ninguna fuente es directamente pertinente", () => {
+  const raw = JSON.stringify({
+    internalReport: "La evidencia recuperada no permite responder la consulta.",
+    visitorAnswer: "No se encontró evidencia directamente pertinente en las fuentes recuperadas.",
+    expandedAnswer: "Las páginas disponibles no permiten establecer una respuesta técnica confiable.",
+    sourceRelevance: [
+      { sourceId: 1, classification: "related_insufficient", reason: "La página aborda un tema cercano, pero no responde lo preguntado." }
+    ],
+    claimEvidence: []
+  });
+  assert.throws(() => parseResearchOutputCore(raw, 1), { code: "NO_RELEVANT_RESEARCH_SOURCE", subcode: "NO_DIRECTLY_RELEVANT_SOURCE" });
 });
 
 test("contextualiza peraltes en ingeniería estructural y vial, y excluye acepciones ajenas", () => {
