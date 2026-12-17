@@ -185,6 +185,10 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       const completed = result.status === "completed" && verificationIsIndependent;
       const verificationStatus = completed ? "completed" : result.status === "completed" ? "verification_failed" : "sources_only";
       const sources = mapResearchSources(result.sources);
+      const sourceRelevanceById = new Map(
+        (Array.isArray(result.sourceRelevance) ? result.sourceRelevance : [])
+          .map((item) => [item.sourceId, item])
+      );
       const mediaCandidates = discoverPublisherMediaCandidates(result.sources, {
         topic: result.query,
         query: result.query,
@@ -297,6 +301,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               visitor_answer: String(result.visitorAnswer || ""),
               expanded_answer: String(result.expandedAnswer || ""),
               claim_evidence: Array.isArray(result.claimEvidence) ? result.claimEvidence : [],
+              source_relevance: Array.isArray(result.sourceRelevance) ? result.sourceRelevance : [],
               sources_snapshot: (Array.isArray(result.sources) ? result.sources : []).map((source) => ({
                 id: source.id,
                 title: source.title,
@@ -307,7 +312,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
                 extracted_content: source.extractedContent || "",
                 evidence_text: source.evidenceText || source.excerpt || "",
                 evidence_origin: source.evidenceOrigin || "tavily_search_excerpt",
-                images: Array.isArray(source.images) ? source.images.slice(0, 12) : []
+                images: Array.isArray(source.images) ? source.images.slice(0, 12) : [],
+                relevance_classification: sourceRelevanceById.get(source.id)?.classification || null,
+                relevance_reason: sourceRelevanceById.get(source.id)?.reason || null
               })),
               provider_attempts: Array.isArray(result.providerAttempts) ? result.providerAttempts : [],
               research_metadata: {
