@@ -69,45 +69,43 @@ function collectOutputText(response) {
 
 function buildContextualSearchQuery(query) {
   const normalized = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const sercoScope = "Ámbito de actividades SERCO: construcción, albañilería, arquitectura, ingeniería civil, urbanización, pavimentación, topografía, señalización y señalética vial o de obra, diseño gráfico e imagen corporativa, carpintería, fabricación e instalación de mobiliario, acabados e interiores, monitoreo y documentación audiovisual del avance de obra mediante drones. Busca información técnica pertinente al significado de la consulta; no fuerces una relación si el tema no corresponde.";
-  const withSercoScope = (searchQuery) => searchQuery + " " + sercoScope;
   if (/\b(trabes?|vigas?)\b/.test(normalized)) {
-    return withSercoScope([
+    return [
       query,
       "Contexto exclusivo de construcción, arquitectura e ingeniería civil: elemento estructural horizontal, apoyos, transmisión de cargas, materiales y sistemas estructurales.",
       "Descarta acepciones de publicidad, banners, marketing y páginas web; prioriza fuentes técnicas, académicas, normativas y fabricantes especializados."
-    ].join(" "));
+    ].join(" ");
   }
   if (/\bdeslind(?:e|es)\b/.test(normalized)) {
-    return withSercoScope([
+    return [
       query,
       "Contexto técnico y jurídico de México: deslinde de terrenos o predios, determinación de límites y colindancias, topografía, levantamiento, catastro y documentación de propiedad.",
       "Distingue el procedimiento técnico de medición, los aspectos registrales y los efectos jurídicos; prioriza fuentes oficiales, catastrales, académicas y normativa aplicable."
-    ].join(" "));
+    ].join(" ");
   }
   if (/\b(zapatas?|zapata\s+de\s+cimentacion|cimentaciones?)\b/.test(normalized)) {
-    return withSercoScope([
+    return [
       query,
       "Contexto exclusivo de ingeniería civil y construcción: zapata de cimentación, cimentación superficial, zapata aislada, corrida o combinada, transmisión de cargas de columnas y muros al terreno, capacidad portante, dimensiones, desplante, concreto reforzado y estudio geotécnico.",
       "Descarta acepciones de calzado, zapatos, náutica, embarcaciones, apellidos y peluquería. Prioriza normas, universidades, organismos técnicos y documentación de ingeniería estructural y geotécnica."
-    ].join(" "));
+    ].join(" ");
   }
   if (/\bperaltes?\b/.test(normalized)) {
-    return withSercoScope([
+    return [
       query,
       "Contexto técnico de ingeniería civil, construcción y obras viales. Distingue al menos dos aplicaciones del peralte: (1) peralte estructural, como altura o dimensión total de la sección de vigas, trabes, losas y otros elementos, relacionada con rigidez, flexión, esfuerzos y capacidad para resistir cargas; (2) peralte vial, como inclinación transversal de la calzada en curvas, relacionada con equilibrio de fuerzas, seguridad y drenaje.",
       "Busca evidencia para la acepción concreta de la consulta y conserva fuentes de ambas ramas cuando la pregunta sea general. Para construcción, prioriza diseño estructural, concreto reforzado, acero, secciones, claros, cargas y normas; para vías, manuales de proyecto geométrico y organismos de transporte. No afirmes que aumentar el peralte por sí solo garantiza resistencia: depende del diseño, materiales, armado, cargas y apoyos. Descarta programación, gramática, idiomas y acepciones náuticas sin relación con construcción o ingeniería civil."
-    ].join(" "));
+    ].join(" ");
   }
   if (/\bvarillas?\b/.test(normalized) &&
       !/\b(zahori(?:es)?|radiestesia|adivinacion|buscar agua|encontrar agua|localizar agua|busqueda de agua|agua subterranea|soldadura|electrodo)\b/.test(normalized)) {
-    return withSercoScope([
+    return [
       query,
       "Consulta técnica comparativa: distingue los usos de varillas en construcción y acero de refuerzo, geotecnia y exploración de suelos, materiales e instrumentos de medición.",
       "No presupongas una sola acepción ni confundas instrumentos técnicos con varillas zahoríes; identifica el sector de cada uso y prioriza documentación técnica, universidades y organismos oficiales."
-    ].join(" "));
+    ].join(" ");
   }
-  return withSercoScope(query);
+  return query;
 }
 
 function isGenericVarillasQuery(query) {
