@@ -12,6 +12,10 @@ const rawOutput = JSON.stringify({
   internalReport: "Informe documental con referencia [1].",
   visitorAnswer: "Respuesta sustentada en la fuente [1].",
   expandedAnswer: "Explicación técnica ampliada con referencia [1].",
+  sourceRelevance: [
+    { sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." },
+    { sourceId: 2, classification: "direct", reason: "La segunda fuente aporta evidencia técnica directa." }
+  ],
   claimEvidence: [
     { section: "internalReport", claim: "Informe documental con referencia [1].", assessment: "supported", sourceIds: [1] },
     { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente [1].", assessment: "supported", sourceIds: [1] },
