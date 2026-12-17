@@ -318,3 +318,23 @@ test("registra el error de persistencia con secretos y URL redactados", async ()
   assert.equal(entry[1].message.includes("abc123"), false);
   assert.equal(entry[1].message.includes("secret-value"), false);
 });
+
+
+test("explica que la verificación quedó pendiente cuando los verificadores no respondieron", async () => {
+  let document;
+  const provider = createPersistingResearchProvider(
+    { async research() { return completedResult(); } },
+    { async save(input) {
+      document = input.document;
+      return { saved: { article_id: "article-verifier-unavailable", public_id: "public-verifier-unavailable", version_number: 1 }, chunk_count: 1 };
+    } },
+    { verifier: { async verify() {
+      return { passed: false, code: "VERIFIER_ALL_PROVIDERS_FAILED", provider: null, model: null, claims: [] };
+    } } }
+  );
+  const result = await provider.research({ query: "¿Qué es un peralte?" });
+  assert.equal(result.status, "verification_failed");
+  assert.match(document.content_html, /no fue posible completar la verificación independiente/);
+  assert.match(document.summary, /no fue posible completar la verificación independiente/);
+  assert.equal(document.ai_retrieval_enabled, false);
+});
