@@ -329,6 +329,21 @@ test("el prompt evita generalizar la diferencia entre trabe y viga y usa termino
   assert.match(prompt.system, /utiliza preferentemente el término concreto/);
 });
 
+test("el prompt reconoce todas las áreas de SERCO y exige pertinencia semántica, no coincidencia de palabras", () => {
+  const prompt = buildResearchPrompt("¿Qué es Peralta?", []);
+  for (const area of [
+    "señalización y señalética",
+    "diseño gráfico e imagen corporativa",
+    "carpintería",
+    "fabricación e instalación de mobiliario",
+    "monitoreo y documentación audiovisual del avance de obra mediante drones"
+  ]) assert.ok(prompt.system.includes(area), "Falta el área editorial: " + area);
+  assert.match(prompt.system, /nombres propios o apellidos/);
+  assert.match(prompt.system, /No aceptes una fuente por compartir una palabra/);
+  assert.match(prompt.system, /ignorar mayúsculas, minúsculas y diferencias de acentuación/);
+  assert.match(prompt.system, /evidencia es insuficiente/);
+});
+
 test("el prompt exige referencias en todas las oraciones de las respuestas al visitante", () => {
   const prompt = buildResearchPrompt("¿Qué es una trabe?", []);
   assert.match(prompt.system, /Cada oración completa de la respuesta debe terminar con una o más referencias/);
