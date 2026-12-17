@@ -976,3 +976,23 @@ test("contextualiza zapatas como cimentación y excluye resultados de calzado, n
   const selected = selectUsableResearchResults(results, "¿Qué es una zapata?");
   assert.deepEqual(selected.map((item) => item.url), ["https://ingenieria.example.org/zapata"]);
 });
+
+
+test("contextualiza peraltes como diseño geométrico vial y excluye resultados ajenos", () => {
+  const contextual = buildContextualSearchQuery("¿Qué es un peralte y cuál es su función?");
+  assert.match(contextual, /diseño geométrico de carreteras/);
+  assert.match(contextual, /pendiente transversal de la calzada/);
+  assert.match(contextual, /Descarta resultados sobre funciones de programación/);
+  const results = [
+    { url: "https://ingenieria.example.org/peralte", title: "Peralte en curvas de carreteras", content: "El peralte de la calzada en curvas viales ayuda a contrarrestar la fuerza centrífuga." },
+    { url: "https://manual.example.org/diseno-vial", title: "Diseño geométrico vial", content: "El peralte es la inclinación transversal de la calzada en una curva." },
+    { url: "https://es.javascript.info/function-basics", title: "Funciones", content: "La palabra clave function permite declarar funciones en JavaScript." },
+    { url: "https://idiomas.example.org/que-cual", title: "Qué y cuál", content: "Explicación gramatical sobre preguntas en español." },
+    { url: "https://nautica.example.org/peralte", title: "Peralte de una embarcación", content: "Descripción de la inclinación de un barco durante la navegación." }
+  ];
+  const selected = selectUsableResearchResults(results, "¿Qué es un peralte y cuál es su función?");
+  assert.deepEqual(selected.map((item) => item.url), [
+    "https://ingenieria.example.org/peralte",
+    "https://manual.example.org/diseno-vial"
+  ]);
+});
