@@ -134,8 +134,10 @@ function createResearchHttpHandler(provider, options = {}) {
           });
         }
       }
-      const sourceRelevanceValidationCode = result.status === "completed"
-        ? diagnosePublicSourceRelevance(result.sources, result.sourceRelevance)
+      const researchSources = Array.isArray(result.sources) ? result.sources : [];
+      const shouldValidateSourceRelevance = result.status === "completed" || researchSources.length > 0;
+      const sourceRelevanceValidationCode = shouldValidateSourceRelevance
+        ? diagnosePublicSourceRelevance(researchSources, result.sourceRelevance)
         : null;
       const sourceRelevanceSchemaValid = sourceRelevanceValidationCode === null || sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
       const sourceRelevanceHasDirectSource = sourceRelevanceValidationCode === null;
@@ -145,20 +147,18 @@ function createResearchHttpHandler(provider, options = {}) {
         typeof result.verification.provider === "string" &&
         result.verification.provider !== result.answerProvider &&
         result.verification.method === "independent_model_and_exact_quote_check";
+      const invalidSourceRelevance = shouldValidateSourceRelevance && !sourceRelevanceSchemaValid;
+      const noDirectlyRelevantSources = sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
       const independentlyVerified = verificationIsIndependent && sourceRelevanceHasDirectSource;
-      const invalidSourceRelevance = verificationIsIndependent && result.status === "completed" && !sourceRelevanceSchemaValid;
-      const noDirectlyRelevantSources = verificationIsIndependent && result.status === "completed" && sourceRelevanceSchemaValid && !sourceRelevanceHasDirectSource;
-      const publicStatus = independentlyVerified ? "completed" :
-        invalidSourceRelevance || noDirectlyRelevantSources ? "sources_only" :
+      const publicStatus = invalidSourceRelevance || noDirectlyRelevantSources ? "sources_only" :
+        independentlyVerified ? "completed" :
         result.status === "completed" ? "verification_failed" : result.status;
       const noRelevantSources = publicStatus === "sources_only" &&
         (result.fallbackReason === "no_relevant_research_source" || noDirectlyRelevantSources);
-      const publicSources = result.status !== "completed"
-        ? (Array.isArray(result.sources) ? result.sources : [])
-        : sourceRelevanceSchemaValid && sourceRelevanceHasDirectSource
-          ? (Array.isArray(result.sources) ? result.sources : []).filter((source) =>
-            (result.sourceRelevance || []).some((item) => item.sourceId === source.id && item.classification === "direct"))
-          : [];
+      const publicSources = sourceRelevanceSchemaValid && sourceRelevanceHasDirectSource
+        ? researchSources.filter((source) =>
+          (result.sourceRelevance || []).some((item) => item.sourceId === source.id && item.classification === "direct"))
+        : [];
       console.info("[research:http] request_completed", {
         requestId,
         platformRequestId,
@@ -194,7 +194,7 @@ function createResearchHttpHandler(provider, options = {}) {
             ? "La respuesta se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión."
             : "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
         } : {}),
-        sources: noRelevantSources ? [] : publicSources.map((source) => ({
+        sources: invalidSourceRelevance || noRelevantSources ? [] : publicSources.map((source) => ({
           id: source.id,
           url: source.url,
           title: source.title,
