@@ -126,8 +126,11 @@ test("informa cuando ninguna fuente es pertinente y conserva su clasificación e
   await handler({ method: "POST", headers: {}, body: { query: "¿Qué significa Trabe?" } }, res);
   assert.equal(res.statusCode, 200);
   assert.equal(res.payload.status, "sources_only");
-  assert.match(res.payload.message, /no contienen evidencia directamente pertinente/);
-  assert.equal(res.payload.sourceRelevance[0].classification, "irrelevant");
+  assert.match(res.payload.message, /no encontró fuentes directamente pertinentes/);
+  assert.equal(res.payload.fallbackReason, "no_relevant_research_source");
+  assert.deepEqual(res.payload.sources, []);
+  assert.equal(res.payload.sourceCount, 1);
+  assert.equal(Object.hasOwn(res.payload, "sourceRelevance"), false);
   assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
 });
 
