@@ -47,8 +47,9 @@ test("envía consulta al proveedor y devuelve las respuestas pública y ampliada
         query: input.query,
         visitorAnswer: "Respuesta breve",
         expandedAnswer: "Respuesta ampliada",
-        sources: [],
-        sourceCount: 0,
+        sources: [{ id: 1, url: "https://example.org/concreto", title: "Especificaciones de concreto", excerpt: "Información técnica pertinente." }],
+        sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
+        sourceCount: 1,
         persistence: "not_configured"
       };
     }
@@ -91,6 +92,7 @@ test("no expone el contenido extraído interno de las páginas en la respuesta p
           evidenceText: "Texto interno de evidencia",
           evidenceOrigin: "tavily_extract"
         }],
+        sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
         sourceCount: 1
       };
     }
@@ -132,6 +134,76 @@ test("informa cuando ninguna fuente es pertinente y conserva su clasificación e
   assert.equal(res.payload.sourceCount, 1);
   assert.equal(Object.hasOwn(res.payload, "sourceRelevance"), false);
   assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
+});
+
+test("bloquea respuestas y referencias si falta una clasificación de pertinencia íntegra", async () => {
+  const scenarios = [
+    { name: "clasificación ausente", configure(result) { delete result.sourceRelevance; } },
+    { name: "cobertura incompleta", configure(result) { result.sourceRelevance = []; } },
+    { name: "fuente no clasificada", configure(result) {
+      result.sourceRelevance = [{ sourceId: 2, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }];
+    } }
+  ];
+  for (const scenario of scenarios) {
+    const handler = createResearchHttpHandler({
+      async research(input) {
+        const result = {
+          status: "completed",
+          answerProvider: "gemini",
+          verification: { passed: true, provider: "groq", method: "independent_model_and_exact_quote_check" },
+          query: input.query,
+          visitorAnswer: "No debe salir",
+          expandedAnswer: "Tampoco debe salir",
+          sources: [
+            { id: 1, url: "https://example.org/directa", title: "Fuente directa", excerpt: "Extracto público." },
+            { id: 2, url: "https://example.net/otra", title: "Otra fuente", excerpt: "Otro extracto." }
+          ],
+          sourceCount: 2
+        };
+        scenario.configure(result);
+        return result;
+      }
+    });
+    const res = responseRecorder();
+    await handler({ method: "POST", headers: {}, body: { query: "Consulta válida" } }, res);
+    assert.equal(res.statusCode, 200, scenario.name);
+    assert.equal(res.payload.status, "sources_only", scenario.name);
+    assert.equal(res.payload.fallbackReason, "source_relevance_invalid", scenario.name);
+    assert.match(res.payload.message, /clasificación de pertinencia/i, scenario.name);
+    assert.deepEqual(res.payload.sources, [], scenario.name);
+    assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false, scenario.name);
+    assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false, scenario.name);
+    assert.equal(Object.hasOwn(res.payload, "sourceRelevance"), false, scenario.name);
+  }
+});
+
+test("publica únicamente fuentes directas cuando la clasificación completa es válida", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "completed",
+        answerProvider: "gemini",
+        verification: { passed: true, provider: "groq", method: "independent_model_and_exact_quote_check" },
+        query: input.query,
+        visitorAnswer: "Respuesta validada",
+        expandedAnswer: "Ampliación validada",
+        sources: [
+          { id: 1, url: "https://example.org/directa", title: "Fuente directa", excerpt: "Extracto directo." },
+          { id: 2, url: "https://example.net/irrelevante", title: "Fuente irrelevante", excerpt: "Extracto no pertinente." }
+        ],
+        sourceRelevance: [
+          { sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." },
+          { sourceId: 2, classification: "irrelevant", reason: "La fuente no aborda el concepto consultado." }
+        ],
+        sourceCount: 2
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({ method: "POST", headers: {}, body: { query: "Consulta válida" } }, res);
+  assert.equal(res.payload.status, "completed");
+  assert.equal(res.payload.visitorAnswer, "Respuesta validada");
+  assert.deepEqual(res.payload.sources.map((source) => source.id), [1]);
 });
 
 test("bloquea las respuestas cuando la síntesis no tiene verificación independiente aprobada", async () => {
@@ -279,8 +351,9 @@ test("finaliza la reserva sin devolver cuota si la investigación se completó",
         query: input.query,
         visitorAnswer: "Respuesta",
         expandedAnswer: "Ampliación",
-        sources: [],
-        sourceCount: 0
+        sources: [{ id: 1, url: "https://example.org/concreto", title: "Especificaciones de concreto", excerpt: "Información técnica pertinente." }],
+        sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
+        sourceCount: 1
       };
     }
   }, {
