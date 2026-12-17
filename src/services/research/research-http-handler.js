@@ -43,6 +43,27 @@ function parseBody(req) {
   return body;
 }
 
+function diagnosePublicSourceRelevance(sources, relevance) {
+  if (!Array.isArray(sources) || !sources.length) return "SOURCE_RELEVANCE_NO_SOURCES";
+  const ids = new Set();
+  for (const source of sources) {
+    if (!source || !Number.isInteger(source.id) || source.id < 1 || ids.has(source.id)) return "SOURCE_RELEVANCE_INVALID_SOURCE_IDS";
+    ids.add(source.id);
+  }
+  if (!Array.isArray(relevance)) return "SOURCE_RELEVANCE_NOT_ARRAY";
+  if (relevance.length !== ids.size) return "SOURCE_RELEVANCE_COVERAGE_MISMATCH";
+  const allowed = new Set(["direct", "related_insufficient", "irrelevant"]);
+  const seen = new Set();
+  for (const item of relevance) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return "SOURCE_RELEVANCE_INVALID_ITEM";
+    if (!Number.isInteger(item.sourceId) || !ids.has(item.sourceId)) return "SOURCE_RELEVANCE_SOURCE_ID_MISMATCH";
+    if (seen.has(item.sourceId)) return "SOURCE_RELEVANCE_DUPLICATE_SOURCE_ID";
+    seen.add(item.sourceId);
+    if (!allowed.has(item.classification)) return "SOURCE_RELEVANCE_INVALID_CLASSIFICATION";
+    if (typeof item.reason !== "string" || item.reason.trim().length < 12 || item.reason.trim().length > 500) return "SOURCE_RELEVANCE_INVALID_REASON";
+  }
+  return relevance.some((item) => item.classification === "direct") ? null : "NO_DIRECTLY_RELEVANT_SOURCE";
+}
 function createResearchHttpHandler(provider, options = {}) {
   if (!provider || typeof provider.research !== "function") {
     throw new TypeError("Se requiere un proveedor con el método research().");
@@ -113,17 +134,28 @@ function createResearchHttpHandler(provider, options = {}) {
           });
         }
       }
-      const independentlyVerified = result.status === "completed" &&
+      const sourceRelevanceValidationCode = result.status === "completed"
+        ? diagnosePublicSourceRelevance(result.sources, result.sourceRelevance)
+        : null;
+      const sourceRelevanceSchemaValid = sourceRelevanceValidationCode === null || sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
+      const sourceRelevanceHasDirectSource = sourceRelevanceValidationCode === null;
+      const independentlyVerified = result.status === "completed" && sourceRelevanceHasDirectSource &&
         result.verification && result.verification.passed === true &&
         typeof result.answerProvider === "string" &&
         typeof result.verification.provider === "string" &&
         result.verification.provider !== result.answerProvider &&
         result.verification.method === "independent_model_and_exact_quote_check";
-      const publicStatus = independentlyVerified
-        ? "completed"
-        : result.status === "completed" ? "verification_failed" : result.status;
+      const invalidSourceRelevance = result.status === "completed" && !sourceRelevanceSchemaValid;
+      const noDirectlyRelevantSources = result.status === "completed" && sourceRelevanceSchemaValid && !sourceRelevanceHasDirectSource;
+      const publicStatus = independentlyVerified ? "completed" :
+        invalidSourceRelevance || noDirectlyRelevantSources ? "sources_only" :
+        result.status === "completed" ? "verification_failed" : result.status;
       const noRelevantSources = publicStatus === "sources_only" &&
-        result.fallbackReason === "no_relevant_research_source";
+        (result.fallbackReason === "no_relevant_research_source" || noDirectlyRelevantSources);
+      const publicSources = sourceRelevanceSchemaValid && sourceRelevanceHasDirectSource
+        ? (Array.isArray(result.sources) ? result.sources : []).filter((source) =>
+          (result.sourceRelevance || []).some((item) => item.sourceId === source.id && item.classification === "direct"))
+        : [];
       console.info("[research:http] request_completed", {
         requestId,
         platformRequestId,
@@ -141,6 +173,10 @@ function createResearchHttpHandler(provider, options = {}) {
           visitorAnswer: result.visitorAnswer,
           expandedAnswer: result.expandedAnswer
         } : {}),
+        ...(invalidSourceRelevance ? {
+          fallbackReason: "source_relevance_invalid",
+          message: "No se pudo validar la clasificación de pertinencia de las fuentes. La respuesta y sus referencias quedaron bloqueadas; los materiales se conservan para revisión editorial."
+        } : {}),
         ...(noRelevantSources ? {
           fallbackReason: "no_relevant_research_source",
           message: "La búsqueda no encontró fuentes directamente pertinentes. Los resultados descartados se conservaron únicamente en el expediente privado para revisión editorial; no se muestran como referencias al visitante."
@@ -155,7 +191,7 @@ function createResearchHttpHandler(provider, options = {}) {
             ? "La respuesta se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión."
             : "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
         } : {}),
-        sources: noRelevantSources ? [] : Array.isArray(result.sources) ? result.sources.map((source) => ({
+        sources: publicSources.map((source) => ({
           id: source.id,
           url: source.url,
           title: source.title,
