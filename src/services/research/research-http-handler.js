@@ -153,10 +153,12 @@ function createResearchHttpHandler(provider, options = {}) {
         result.status === "completed" ? "verification_failed" : result.status;
       const noRelevantSources = publicStatus === "sources_only" &&
         (result.fallbackReason === "no_relevant_research_source" || noDirectlyRelevantSources);
-      const publicSources = sourceRelevanceSchemaValid && sourceRelevanceHasDirectSource
-        ? (Array.isArray(result.sources) ? result.sources : []).filter((source) =>
-          (result.sourceRelevance || []).some((item) => item.sourceId === source.id && item.classification === "direct"))
-        : [];
+      const publicSources = result.status !== "completed"
+        ? (Array.isArray(result.sources) ? result.sources : [])
+        : sourceRelevanceSchemaValid && sourceRelevanceHasDirectSource
+          ? (Array.isArray(result.sources) ? result.sources : []).filter((source) =>
+            (result.sourceRelevance || []).some((item) => item.sourceId === source.id && item.classification === "direct"))
+          : [];
       console.info("[research:http] request_completed", {
         requestId,
         platformRequestId,
