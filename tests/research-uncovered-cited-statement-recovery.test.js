@@ -9,6 +9,7 @@ test("reconstruye el índice cuando falta una entrada para una oración citada",
     internalReport: "El informe técnico cita la fuente documental [1].",
     visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1]. Su diseño depende de las condiciones estructurales [1].",
     expandedAnswer: "La función de la trabe depende del sistema estructural [1].",
+    sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
     claimEvidence: [
       {
         section: "internalReport",
@@ -50,6 +51,7 @@ test("no reconstruye si la respuesta ampliada se queda sin afirmaciones citadas"
     internalReport: "El informe técnico cita la fuente documental [1].",
     visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
     expandedAnswer: "La explicación ampliada no incluye referencias verificables.",
+    sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
     claimEvidence: [
       {
         section: "internalReport",
