@@ -209,7 +209,14 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             "# Expediente pendiente de elaboración editorial",
             "",
             completed ? "" : verificationStatus === "verification_failed"
-              ? "La síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas."
+              ? (verification.code && [
+                "VERIFIER_ALL_PROVIDERS_FAILED",
+                "VERIFIER_PROVIDER_UNAVAILABLE",
+                "VERIFIER_DEADLINE_EXCEEDED",
+                "VERIFIER_EXECUTION_FAILED"
+              ].includes(verification.code)
+                ? "La síntesis se generó, pero no fue posible completar la verificación independiente porque los servicios verificadores no respondieron. No se habilitó para recuperación."
+                : "La síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas.")
               : "La búsqueda externa recuperó fuentes, pero la síntesis de IA no pudo completarse.",
             "El expediente y los extractos se conservaron en el registro privado de investigación.",
             "Esta ficha no es una explicación validada y no está habilitada para recuperación por el asistente."
@@ -218,7 +225,14 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           ? result.visitorAnswer
           : "Expediente parcial de investigación externa sobre " + result.query +
             (verificationStatus === "verification_failed"
-              ? ". La síntesis no superó la verificación independiente y no se habilitó para recuperación."
+              ? (verification.code && [
+                "VERIFIER_ALL_PROVIDERS_FAILED",
+                "VERIFIER_PROVIDER_UNAVAILABLE",
+                "VERIFIER_DEADLINE_EXCEEDED",
+                "VERIFIER_EXECUTION_FAILED"
+              ].includes(verification.code)
+                ? ". No fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores; no se habilitó para recuperación."
+                : ". La síntesis no superó la verificación independiente y no se habilitó para recuperación.")
               : ". Las fuentes se conservaron para revisión editorial; la síntesis de IA no pudo completarse.");
         const researchDate = now().toISOString();
 
