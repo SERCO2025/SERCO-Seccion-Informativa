@@ -393,7 +393,7 @@ test("finaliza la reserva sin devolver cuota si la investigación se completó",
 });
 
 
-test("devuelve fuentes parciales sin exponer respuestas cuando Tavily no obtuvo síntesis validada", async () => {
+test("oculta fuentes parciales cuando Tavily no obtuvo una clasificación de pertinencia validada", async () => {
   const handler = createResearchHttpHandler({
     async research(input) {
       return {
@@ -419,8 +419,9 @@ test("devuelve fuentes parciales sin exponer respuestas cuando Tavily no obtuvo 
 
   assert.equal(res.statusCode, 200);
   assert.equal(res.payload.status, "sources_only");
-  assert.equal(res.payload.sources.length, 1);
-  assert.equal(res.payload.sources[0].excerpt, "Extracto público");
+  assert.equal(res.payload.sources.length, 0);
+  assert.equal(res.payload.fallbackReason, "source_relevance_invalid");
+  assert.match(res.payload.message, /clasificación de pertinencia/i);
   assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
   assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false);
 });
