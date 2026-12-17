@@ -216,6 +216,7 @@ test("bloquea las respuestas cuando la síntesis no tiene verificación independ
         visitorAnswer: "No debe salir",
         expandedAnswer: "Tampoco debe salir",
         sources: [{ id: 1, url: "https://example.org", title: "Fuente", excerpt: "Extracto" }],
+        sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
         sourceCount: 1,
         persistence: "saved_partial_for_review"
       };
@@ -229,6 +230,26 @@ test("bloquea las respuestas cuando la síntesis no tiene verificación independ
   assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false);
   assert.equal(res.payload.sources.length, 1);
   assert.match(res.payload.message, /verificación independiente/);
+});
+
+test("no expone fuentes de revisión sin clasificación de pertinencia", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "sources_only",
+        query: input.query,
+        sources: [{ id: 1, url: "https://example.org/source", title: "Fuente sin clasificar", excerpt: "Extracto." }],
+        sourceCount: 1,
+        persistence: "saved_partial_for_review"
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({ method: "POST", headers: {}, body: { query: "Consulta válida" } }, res);
+  assert.equal(res.payload.status, "sources_only");
+  assert.equal(res.payload.fallbackReason, "source_relevance_invalid");
+  assert.deepEqual(res.payload.sources, []);
+  assert.match(res.payload.message, /clasificación de pertinencia/i);
 });
 
 test("bloquea defensivamente un resultado marcado completed sin verification.passed", async () => {
