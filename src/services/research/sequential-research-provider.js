@@ -261,13 +261,15 @@ function parseResearchOutput(raw, sourceCount) {
 
   const sourceRelevanceFailure = diagnoseSourceRelevance(sourceRelevance, sourceCount);
   if (sourceRelevanceFailure) {
-    throw new ResearchSynthesisError(
+    const relevanceError = new ResearchSynthesisError(
       sourceRelevanceFailure === "NO_DIRECTLY_RELEVANT_SOURCE"
         ? "Ninguna fuente recuperada es directamente pertinente para responder la consulta."
         : "La evaluación de pertinencia no cubre correctamente todas las fuentes.",
       sourceRelevanceFailure === "NO_DIRECTLY_RELEVANT_SOURCE" ? "NO_RELEVANT_RESEARCH_SOURCE" : "INVALID_RESEARCH_OUTPUT",
       sourceRelevanceFailure
     );
+    relevanceError.sourceRelevance = sourceRelevance;
+    throw relevanceError;
   }
   let sections = { internalReport, visitorAnswer, expandedAnswer };
   if (hasNonDirectSourceCitation(sections, sourceRelevance)) {
@@ -732,6 +734,7 @@ function createSequentialResearchProvider(options = {}) {
       });
       const prompt = buildResearchPrompt(query, sources);
       const attempts = [];
+      let rejectedSourceRelevance = null;
 
       for (const adapter of adapters) {
         if (!adapter || !PROVIDER_ORDER.includes(adapter.provider)) continue;
@@ -803,7 +806,10 @@ function createSequentialResearchProvider(options = {}) {
             outputLength: generated && typeof generated.raw === "string" ? generated.raw.length : null,
             durationMs: Date.now() - providerStartedAt
           });
-          if (error && error.code === "NO_RELEVANT_RESEARCH_SOURCE") break;
+          if (error && error.code === "NO_RELEVANT_RESEARCH_SOURCE") {
+            rejectedSourceRelevance = Array.isArray(error.sourceRelevance) ? error.sourceRelevance : null;
+            break;
+          }
         }
       }
 
@@ -824,6 +830,7 @@ function createSequentialResearchProvider(options = {}) {
           : "La búsqueda en Internet sí se realizó y encontró las fuentes que aparecen abajo, pero ninguno de los proveedores de IA pudo elaborar una síntesis. Puedes consultar directamente los extractos y abrir cada fuente.",
         expandedAnswer: "Estos son resultados externos recuperados por Tavily. Se muestran sus títulos, extractos y enlaces originales. No constituyen una respuesta sintetizada, una verificación independiente ni una publicación oficial de SERCO.",
         claimEvidence: [],
+        sourceRelevance: rejectedSourceRelevance,
         claimEvidenceMethod: null,
         sources,
         sourceCount: sources.length,
