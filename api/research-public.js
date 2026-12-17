@@ -111,6 +111,33 @@ function mapResearchSources(sources) {
     }));
 }
 
+function diagnosePersistedSourceRelevance(sources, value) {
+  if (!Array.isArray(sources) || !sources.length) return "SOURCE_RELEVANCE_NO_SOURCES";
+  const sourceIds = new Set();
+  for (const source of sources) {
+    if (!source || !Number.isInteger(source.id) || source.id < 1 || sourceIds.has(source.id)) {
+      return "SOURCE_RELEVANCE_INVALID_SOURCE_IDS";
+    }
+    sourceIds.add(source.id);
+  }
+  if (!Array.isArray(value)) return "SOURCE_RELEVANCE_NOT_ARRAY";
+  if (value.length !== sourceIds.size) return "SOURCE_RELEVANCE_COVERAGE_MISMATCH";
+  const allowedClassifications = new Set(["direct", "related_insufficient", "irrelevant"]);
+  const seen = new Set();
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return "SOURCE_RELEVANCE_INVALID_ITEM";
+    if (!Number.isInteger(item.sourceId) || !sourceIds.has(item.sourceId)) return "SOURCE_RELEVANCE_SOURCE_ID_MISMATCH";
+    if (seen.has(item.sourceId)) return "SOURCE_RELEVANCE_DUPLICATE_SOURCE_ID";
+    seen.add(item.sourceId);
+    if (!allowedClassifications.has(item.classification)) return "SOURCE_RELEVANCE_INVALID_CLASSIFICATION";
+    if (typeof item.reason !== "string" || item.reason.trim().length < 12 || item.reason.trim().length > 500) {
+      return "SOURCE_RELEVANCE_INVALID_REASON";
+    }
+  }
+  if (seen.size !== sourceIds.size) return "SOURCE_RELEVANCE_COVERAGE_MISMATCH";
+  return value.some((item) => item.classification === "direct") ? null : "NO_DIRECTLY_RELEVANT_SOURCE";
+}
+
 function createPersistingResearchProvider(researchProvider, articlePersistence, options = {}) {
   if (!researchProvider || typeof researchProvider.research !== "function") {
     throw new TypeError("Se requiere un proveedor de investigación.");
@@ -184,23 +211,34 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           }))
           : []
       });
-      const completed = result.status === "completed" && verificationIsIndependent;
-      const verificationStatus = completed ? "completed" : result.status === "completed" ? "verification_failed" : "sources_only";
+      const researchSources = Array.isArray(result.sources) ? result.sources : [];
+      const sourceRelevanceValidationCode = diagnosePersistedSourceRelevance(researchSources, result.sourceRelevance);
+      const sourceRelevanceIsValid = sourceRelevanceValidationCode === null;
       const sourceRelevanceById = new Map(
         (Array.isArray(result.sourceRelevance) ? result.sourceRelevance : [])
+          .filter((item) => item && typeof item === "object" && !Array.isArray(item))
           .map((item) => [item.sourceId, item])
       );
-      const publicResearchSources = result.status === "completed" && sourceRelevanceById.size
-        ? (Array.isArray(result.sources) ? result.sources : []).filter((source) =>
-          sourceRelevanceById.get(source.id)?.classification === "direct"
-        )
-        : result.sources;
-      const sources = mapResearchSources(publicResearchSources);
-      const mediaCandidates = discoverPublisherMediaCandidates(publicResearchSources, {
-        topic: result.query,
-        query: result.query,
-        focus: result.query
-      });
+      const directlyRelevantSources = sourceRelevanceIsValid
+        ? researchSources.filter((source) => sourceRelevanceById.get(source.id)?.classification === "direct")
+        : [];
+      const completed = result.status === "completed" && verificationIsIndependent && sourceRelevanceIsValid;
+      const verificationStatus = completed
+        ? "completed"
+        : result.status === "completed" && !verificationIsIndependent
+          ? "verification_failed"
+          : "sources_only";
+      // Las fuentes sin clasificación íntegra se conservan en la ficha de revisión,
+      // pero nunca habilitan recuperación ni selección de multimedia.
+      const editorialSources = sourceRelevanceIsValid ? directlyRelevantSources : researchSources;
+      const sources = mapResearchSources(editorialSources);
+      const mediaCandidates = sourceRelevanceIsValid
+        ? discoverPublisherMediaCandidates(directlyRelevantSources, {
+          topic: result.query,
+          query: result.query,
+          focus: result.query
+        })
+        : [];
       const internalReport = result.status === "completed"
         ? String(result.internalReport || "")
         : buildPartialResearchReport(result);
@@ -214,12 +252,15 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       try {
         if (!sources.length) throw new Error("La investigación no devolvió fuentes bibliográficas registrables.");
 
+        const sourceRelevanceInvalid = result.status === "completed" && !sourceRelevanceIsValid;
         const publicContent = completed
           ? buildCompletedPublicHtml(result)
           : reportToHtml([
             "# Expediente pendiente de elaboración editorial",
             "",
-            completed ? "" : verificationStatus === "verification_failed"
+            sourceRelevanceInvalid
+              ? "La síntesis no se habilitó porque la clasificación de pertinencia de las fuentes falta, está incompleta o no coincide con las fuentes recuperadas. Se conservaron los materiales para revisión editorial; no se habilitó recuperación ni multimedia."
+              : verificationStatus === "verification_failed"
               ? (verification.code && [
                 "VERIFIER_ALL_PROVIDERS_FAILED",
                 "VERIFIER_PROVIDER_UNAVAILABLE",
@@ -237,7 +278,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         const summarySource = completed
           ? result.visitorAnswer
           : "Expediente parcial de investigación externa sobre " + result.query +
-            (verificationStatus === "verification_failed"
+            (sourceRelevanceInvalid
+              ? ". La clasificación de pertinencia de las fuentes no es íntegra; el contenido quedó bloqueado para recuperación y multimedia."
+              : verificationStatus === "verification_failed"
               ? (verification.code && [
                 "VERIFIER_ALL_PROVIDERS_FAILED",
                 "VERIFIER_PROVIDER_UNAVAILABLE",
@@ -295,7 +338,10 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               independent_verification_passed: completed,
               source_count: sources.length,
               recovered_source_count: Array.isArray(result.sources) ? result.sources.length : 0,
-              directly_relevant_source_count: sources.length,
+              directly_relevant_source_count: directlyRelevantSources.length,
+              source_relevance_valid: sourceRelevanceIsValid,
+              source_relevance_validation_code: sourceRelevanceValidationCode,
+              review_reason: sourceRelevanceInvalid ? "SOURCE_RELEVANCE_INVALID" : null,
               media_candidate_count: mediaCandidates.length
             },
             _research_private: {
@@ -315,6 +361,10 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               expanded_answer: String(result.expandedAnswer || ""),
               claim_evidence: Array.isArray(result.claimEvidence) ? result.claimEvidence : [],
               source_relevance: Array.isArray(result.sourceRelevance) ? result.sourceRelevance : [],
+              source_relevance_validation: {
+                valid: sourceRelevanceIsValid,
+                code: sourceRelevanceValidationCode
+              },
               sources_snapshot: (Array.isArray(result.sources) ? result.sources : []).map((source) => ({
                 id: source.id,
                 title: source.title,
@@ -340,6 +390,8 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
                 search_queries: Array.isArray(result.searchQueries) ? result.searchQueries : [],
                 search_usage: result.searchUsage || null,
                 claim_evidence_method: result.claimEvidenceMethod || null,
+                source_relevance_valid: sourceRelevanceIsValid,
+                source_relevance_validation_code: sourceRelevanceValidationCode,
                 verification_provider: verification.provider || null,
                 verification_model: verification.model || null,
                 verification_method: verification.method || null,
