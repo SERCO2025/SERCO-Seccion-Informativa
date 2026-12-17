@@ -140,7 +140,14 @@ function createResearchHttpHandler(provider, options = {}) {
           expandedAnswer: result.expandedAnswer
         } : {}),
         ...(publicStatus === "verification_failed" ? {
-          message: "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
+          message: result.verification && [
+            "VERIFIER_ALL_PROVIDERS_FAILED",
+            "VERIFIER_PROVIDER_UNAVAILABLE",
+            "VERIFIER_DEADLINE_EXCEEDED",
+            "VERIFIER_EXECUTION_FAILED"
+          ].includes(result.verification.code)
+            ? "La respuesta se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión."
+            : "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
         } : {}),
         sources: Array.isArray(result.sources) ? result.sources.map((source) => ({
           id: source.id,
