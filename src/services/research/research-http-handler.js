@@ -194,7 +194,7 @@ function createResearchHttpHandler(provider, options = {}) {
             ? "La respuesta se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión."
             : "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
         } : {}),
-        sources: publicSources.map((source) => ({
+        sources: noRelevantSources ? [] : publicSources.map((source) => ({
           id: source.id,
           url: source.url,
           title: source.title,
