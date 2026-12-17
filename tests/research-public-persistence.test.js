@@ -135,6 +135,77 @@ test("excluye fuentes irrelevantes de las referencias públicas y las conserva e
   assert.equal(document.editorial_metadata.directly_relevant_source_count, 1);
 });
 
+test("bloquea recuperación y multimedia si la clasificación de fuentes falta o es inválida", async () => {
+  const cases = [
+    { name: "ausente", code: "SOURCE_RELEVANCE_NOT_ARRAY", configure(result) { delete result.sourceRelevance; } },
+    { name: "vacía", code: "SOURCE_RELEVANCE_COVERAGE_MISMATCH", configure(result) { result.sourceRelevance = []; } },
+    { name: "incompleta", code: "SOURCE_RELEVANCE_COVERAGE_MISMATCH", configure(result) { result.sourceRelevance = [completedResult().sourceRelevance[0]]; } },
+    { name: "identificador ajeno", code: "SOURCE_RELEVANCE_SOURCE_ID_MISMATCH", configure(result) {
+      result.sourceRelevance = [
+        { sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." },
+        { sourceId: 3, classification: "irrelevant", reason: "La fuente no aborda la consulta técnica." }
+      ];
+    } },
+    { name: "identificador duplicado", code: "SOURCE_RELEVANCE_DUPLICATE_SOURCE_ID", configure(result) {
+      result.sourceRelevance = [
+        { sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." },
+        { sourceId: 1, classification: "irrelevant", reason: "La fuente no aborda la consulta técnica." }
+      ];
+    } },
+    { name: "sin fuente directa", code: "NO_DIRECTLY_RELEVANT_SOURCE", configure(result) {
+      result.sourceRelevance = [
+        { sourceId: 1, classification: "related_insufficient", reason: "La fuente solo aporta contexto relacionado." },
+        { sourceId: 2, classification: "irrelevant", reason: "La fuente no aborda la consulta técnica." }
+      ];
+    } }
+  ];
+
+  for (const scenario of cases) {
+    const resultData = completedResult();
+    resultData.sources = [
+      source(),
+      source({
+        id: 2,
+        title: "Documento complementario",
+        url: "https://example.net/complementario",
+        excerpt: "Contenido complementario para comprobar cobertura.",
+        extractedContent: "Contenido complementario para comprobar cobertura.",
+        evidenceText: "Contenido complementario para comprobar cobertura.",
+        images: [{ url: "https://cdn.example.net/complementario.jpg", description: "Imagen complementaria sin clasificación confiable." }]
+      })
+    ];
+    scenario.configure(resultData);
+    let document;
+    const provider = createPersistingResearchProvider(
+      { async research() { return resultData; } },
+      { async save(input) {
+        document = input.document;
+        return { saved: { article_id: "article-relevance-invalid", public_id: "public-relevance-invalid", version_number: 1 }, chunk_count: 1 };
+      } },
+      { verifier: { async verify() {
+        return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_model_and_exact_quote_check", claims: [] };
+      } } }
+    );
+
+    const result = await provider.research({ query: "¿Qué es una trabe?" });
+
+    assert.equal(result.status, "sources_only", scenario.name);
+    assert.equal(result.persistence, "saved_partial_for_review", scenario.name);
+    assert.equal(document.ai_retrieval_enabled, false, scenario.name);
+    assert.equal(Object.hasOwn(document, "visitorAnswer"), false, scenario.name);
+    assert.equal(Object.hasOwn(document, "expandedAnswer"), false, scenario.name);
+    assert.equal(document.sources.length, 2, scenario.name);
+    assert.equal(document._research_private.sources_snapshot.length, 2, scenario.name);
+    assert.equal(document._research_private.visitor_answer, completedResult().visitorAnswer, scenario.name);
+    assert.equal(document._research_private.source_relevance_validation.valid, false, scenario.name);
+    assert.equal(document._research_private.source_relevance_validation.code, scenario.code, scenario.name);
+    assert.equal(document._research_private.research_metadata.media_candidates.length, 0, scenario.name);
+    assert.equal(document.editorial_metadata.media_candidate_count, 0, scenario.name);
+    assert.equal(document.editorial_metadata.review_reason, "SOURCE_RELEVANCE_INVALID", scenario.name);
+    assert.match(document.content_html, /clasificación de pertinencia de las fuentes/i, scenario.name);
+  }
+});
+
 test("explica que la evidencia fue irrelevante y no que falló la síntesis", () => {
   const report = buildPartialResearchReport({
     query: "¿Quién es Peralta?",
