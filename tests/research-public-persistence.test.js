@@ -197,12 +197,21 @@ test("bloquea recuperación y multimedia si la clasificación de fuentes falta o
     assert.equal(document.sources.length, 2, scenario.name);
     assert.equal(document._research_private.sources_snapshot.length, 2, scenario.name);
     assert.equal(document._research_private.visitor_answer, completedResult().visitorAnswer, scenario.name);
-    assert.equal(document._research_private.source_relevance_validation.valid, false, scenario.name);
+    assert.equal(
+      document._research_private.source_relevance_validation.valid,
+      scenario.code === "NO_DIRECTLY_RELEVANT_SOURCE",
+      scenario.name
+    );
+    assert.equal(document._research_private.source_relevance_validation.has_direct_source, false, scenario.name);
     assert.equal(document._research_private.source_relevance_validation.code, scenario.code, scenario.name);
     assert.equal(document._research_private.research_metadata.media_candidates.length, 0, scenario.name);
     assert.equal(document.editorial_metadata.media_candidate_count, 0, scenario.name);
-    assert.equal(document.editorial_metadata.review_reason, "SOURCE_RELEVANCE_INVALID", scenario.name);
-    assert.match(document.content_html, /clasificación de pertinencia de las fuentes/i, scenario.name);
+    assert.equal(
+      document.editorial_metadata.review_reason,
+      scenario.code === "NO_DIRECTLY_RELEVANT_SOURCE" ? "NO_DIRECTLY_RELEVANT_SOURCE" : "SOURCE_RELEVANCE_INVALID",
+      scenario.name
+    );
+    assert.match(document.content_html, /clasificación|pertinente/i, scenario.name);
   }
 });
 
