@@ -186,12 +186,17 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       });
       const completed = result.status === "completed" && verificationIsIndependent;
       const verificationStatus = completed ? "completed" : result.status === "completed" ? "verification_failed" : "sources_only";
-      const sources = mapResearchSources(result.sources);
       const sourceRelevanceById = new Map(
         (Array.isArray(result.sourceRelevance) ? result.sourceRelevance : [])
           .map((item) => [item.sourceId, item])
       );
-      const mediaCandidates = discoverPublisherMediaCandidates(result.sources, {
+      const publicResearchSources = result.status === "completed" && sourceRelevanceById.size
+        ? (Array.isArray(result.sources) ? result.sources : []).filter((source) =>
+          sourceRelevanceById.get(source.id)?.classification === "direct"
+        )
+        : result.sources;
+      const sources = mapResearchSources(publicResearchSources);
+      const mediaCandidates = discoverPublisherMediaCandidates(publicResearchSources, {
         topic: result.query,
         query: result.query,
         focus: result.query
@@ -289,6 +294,8 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               synthesis_completed: result.status === "completed",
               independent_verification_passed: completed,
               source_count: sources.length,
+              recovered_source_count: Array.isArray(result.sources) ? result.sources.length : 0,
+              directly_relevant_source_count: sources.length,
               media_candidate_count: mediaCandidates.length
             },
             _research_private: {
