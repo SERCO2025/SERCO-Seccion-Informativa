@@ -151,7 +151,7 @@ test("busca primero con Tavily y entrega evidencia a Gemini para redactar", asyn
       return {
         ok: true,
         async json() {
-          return { candidates: [{ content: { parts: [{ text: JSON.stringify({ internalReport: "Expediente con referencia [1].", visitorAnswer: "Respuesta breve con referencia [1].", expandedAnswer: "Explicación ampliada con referencia [1].", claimEvidence: [{ section: "visitorAnswer", claim: "La afirmación está respaldada por la fuente consultada.", assessment: "supported", sourceIds: [1] }] }) }] } }] };
+          return { candidates: [{ content: { parts: [{ text: JSON.stringify({ internalReport: "Expediente con referencia [1].", visitorAnswer: "Respuesta breve con referencia [1].", expandedAnswer: "Explicación ampliada con referencia [1].", sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }], claimEvidence: [{ section: "visitorAnswer", claim: "La afirmación está respaldada por la fuente consultada.", assessment: "supported", sourceIds: [1] }] }) }] } }] };
         }
       };
     }
@@ -172,6 +172,8 @@ test("busca primero con Tavily y entrega evidencia a Gemini para redactar", asyn
   assert.equal(result.visitorAnswer, "Respuesta breve con referencia [1].");
   assert.equal(result.expandedAnswer, "Explicación ampliada con referencia [1].");
   assert.equal(result.claimEvidence.length, 1);
+  assert.equal(result.sourceRelevance[0].classification, "direct");
+  assert.match(geminiRequest.body.system_instruction.parts[0].text, /sourceRelevance/);
   assert.deepEqual(result.claimEvidence[0].sourceIds, [1]);
   assert.equal(result.claimEvidenceMethod, "model_self_assessment_not_independent_verification");
   assert.equal(result.sources[0].id, 1);
@@ -199,6 +201,7 @@ test("usa consulta enriquecida para Tavily y conserva la consulta original en el
       async json() {
         return { candidates: [{ content: { parts: [{ text: JSON.stringify({
           internalReport: "Informe",
+          sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
           visitorAnswer: "Respuesta",
           expandedAnswer: "Ampliación"
         }) }] } }] };
@@ -415,6 +418,7 @@ test("rechaza referencias que no corresponden a ninguna fuente recuperada", asyn
       async json() {
         return { candidates: [{ content: { parts: [{ text: JSON.stringify({
           internalReport: "Informe con referencia [2].",
+          sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
           visitorAnswer: "Respuesta breve.",
           expandedAnswer: "Ampliación."
         }) }] } }] };
