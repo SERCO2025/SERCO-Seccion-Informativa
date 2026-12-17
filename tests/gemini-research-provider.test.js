@@ -9,7 +9,8 @@ const {
   buildContextualSearchQuery,
   selectUsableResearchResults,
   getResearchSourceQuality,
-  validateClaimEvidence
+  validateClaimEvidence,
+  diagnoseSourceRelevance
 } = require("../src/services/research/gemini-research-provider");
 
 test("valida longitud y caracteres de la consulta", () => {
@@ -119,6 +120,67 @@ test("extrae texto de la respuesta Gemini", () => {
   assert.equal(collectOutputText({
     candidates: [{ content: { parts: [{ text: "Informe " }, { text: "documental." }] } }]
   }), "Informe \ndocumental.");
+});
+
+
+test("valida cobertura, categorías y suficiencia de la clasificación semántica", () => {
+  const valid = [
+    { sourceId: 1, classification: "direct", reason: "Explica directamente el concepto técnico consultado." },
+    { sourceId: 2, classification: "related_insufficient", reason: "Aborda un tema cercano sin responder la pregunta." }
+  ];
+  assert.equal(diagnoseSourceRelevance(valid, 2), null);
+  assert.equal(diagnoseSourceRelevance([valid[0]], 2), "SOURCE_RELEVANCE_COVERAGE_MISMATCH");
+  assert.equal(diagnoseSourceRelevance([
+    { sourceId: 1, classification: "irrelevant", reason: "Trata de un apellido y no del concepto técnico." }
+  ], 1), "NO_DIRECTLY_RELEVANT_SOURCE");
+});
+
+test("no sintetiza ni cita fuentes cuando Gemini las clasifica como irrelevantes", async () => {
+  const provider = createGeminiResearchProvider({
+    apiKey: "test-gemini-key",
+    searchProvider: {
+      async search() {
+        return {
+          provider: "tavily",
+          results: [{
+            url: "https://example.org/peralta",
+            title: "Peralta: biografía",
+            content: "Información biográfica sobre una persona."
+          }]
+        };
+      }
+    },
+    fetchImpl: async () => ({
+      ok: true,
+      async json() {
+        return {
+          candidates: [{
+            content: {
+              parts: [{
+                text: JSON.stringify({
+                  internalReport: "La evidencia recuperada no responde la consulta.",
+                  visitorAnswer: "No se encontró evidencia pertinente.",
+                  expandedAnswer: "La fuente disponible trata otro asunto.",
+                  sourceRelevance: [{
+                    sourceId: 1,
+                    classification: "irrelevant",
+                    reason: "La página trata de una persona y no del concepto técnico."
+                  }],
+                  claimEvidence: []
+                })
+              }]
+            }
+          }]
+        };
+      }
+    })
+  });
+
+  const result = await provider.research({ query: "¿Qué es un peralte?" });
+  assert.equal(result.status, "sources_only");
+  assert.equal(result.fallbackReason, "no_relevant_research_source");
+  assert.equal(result.sourceRelevance[0].classification, "irrelevant");
+  assert.match(result.visitorAnswer, /ninguna contiene evidencia directamente pertinente/);
 });
 
 test("busca primero con Tavily y entrega evidencia a Gemini para redactar", async () => {
@@ -256,6 +318,7 @@ test("reintenta una respuesta HTTP 503 de Gemini sin repetir Tavily", async () =
         async json() {
           return { candidates: [{ content: { parts: [{ text: JSON.stringify({
             internalReport: "Informe",
+            sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
             visitorAnswer: "Respuesta",
             expandedAnswer: "Ampliación"
           }) }] } }] };
@@ -297,6 +360,7 @@ test("limita Retry-After cuando la automatización necesita respetar un plazo co
         async json() {
           return { candidates: [{ content: { parts: [{ text: JSON.stringify({
             internalReport: "Informe",
+            sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
             visitorAnswer: "Respuesta",
             expandedAnswer: "Ampliación"
           }) }] } }] };
@@ -338,6 +402,7 @@ test("reintenta un timeout de Gemini sin repetir la búsqueda Tavily", async () 
         async json() {
           return { candidates: [{ content: { parts: [{ text: JSON.stringify({
             internalReport: "Informe",
+            sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la consulta técnica." }],
             visitorAnswer: "Respuesta",
             expandedAnswer: "Ampliación"
           }) }] } }] };
