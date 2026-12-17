@@ -90,6 +90,13 @@ function buildContextualSearchQuery(query) {
       "Descarta acepciones de calzado, zapatos, náutica, embarcaciones, apellidos y peluquería. Prioriza normas, universidades, organismos técnicos y documentación de ingeniería estructural y geotécnica."
     ].join(" ");
   }
+  if (/\bperaltes?\b/.test(normalized)) {
+    return [
+      query,
+      "Contexto exclusivo de ingeniería civil y diseño geométrico de carreteras: peralte vial, inclinación o pendiente transversal de la calzada en curvas horizontales, elevación del borde exterior, equilibrio de fuerzas sobre vehículos, seguridad vial y drenaje superficial.",
+      "Prioriza manuales de proyecto geométrico de carreteras, organismos de transporte, institutos de ingeniería, universidades y normas viales. Descarta resultados sobre funciones de programación, gramática, idiomas, pruebas de conducción sin contenido técnico y cualquier acepción ajena al diseño vial."
+    ].join(" ");
+  }
   if (/\bvarillas?\b/.test(normalized) &&
       !/\b(zahori(?:es)?|radiestesia|adivinacion|buscar agua|encontrar agua|localizar agua|busqueda de agua|agua subterranea|soldadura|electrodo)\b/.test(normalized)) {
     return [
@@ -131,6 +138,18 @@ function isOffTopicZapataResult(source) {
   const technicalContext = /\b(cimentacion|cimiento|columna|concreto|hormigon|estructura|estructural|carga|terreno|suelo|desplante|fundacion|losa|armado|acero|edificio|construccion|obra|ingenieria|civil|capacidad portante|zapata aislada|zapata corrida|zapata combinada)\b/.test(combined);
   const offTopicTitle = /\b(calzado|zapatos?|tacones?|barcos?|embarcaciones?|nautica|peluqueria|peluquero|estilista|corte de pelo|apellido|diccionario)\b/.test(title);
   return offTopicTitle || !technicalContext;
+}
+
+function isOffTopicPeralteResult(source) {
+  const normalize = (value) => String(value || "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const title = normalize(source && source.title);
+  const content = normalize(source && source.content);
+  const combined = title + " " + content;
+  const hasPeralte = /\bperaltes?\b/.test(combined);
+  if (!hasPeralte) return true;
+  const roadEngineeringContext = /\b(carretera|carreteras|vial|viales|curva|curvas|calzada|vehiculo|vehiculos|fuerza centrifuga|pendiente transversal|inclinacion transversal|diseno geometrico|drenaje|pavimento|via|vias)\b/.test(combined);
+  return !roadEngineeringContext;
 }
 
 function isExcludedResearchSource(source) {
@@ -241,6 +260,7 @@ function selectUsableResearchResults(results, query = "") {
       !isExcludedResearchSource(source) &&
       !isOffTopicConstructionResult(source) &&
       (!/\bzapatas?\b/i.test(String(query || "")) || !isOffTopicZapataResult(source)) &&
+      (!/\bperaltes?\b/i.test(String(query || "")) || !isOffTopicPeralteResult(source)) &&
       (!excludeDowsing || !isClearlyDowsingResult(source))
     );
   candidates.sort((a, b) => {
@@ -653,6 +673,7 @@ module.exports = {
   isExcludedResearchSource,
   isOffTopicConstructionResult,
   isOffTopicZapataResult,
+  isOffTopicPeralteResult,
   getResearchSourceQuality,
   selectUsableResearchResults,
   validateClaimEvidence,
