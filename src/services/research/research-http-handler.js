@@ -139,6 +139,10 @@ function createResearchHttpHandler(provider, options = {}) {
           visitorAnswer: result.visitorAnswer,
           expandedAnswer: result.expandedAnswer
         } : {}),
+        ...(publicStatus === "sources_only" && result.fallbackReason === "no_relevant_research_source" ? {
+          message: "Las fuentes recuperadas no contienen evidencia directamente pertinente para responder la consulta. Se conservaron para revisión y no se elaboró una respuesta sustantiva.",
+          sourceRelevance: Array.isArray(result.sourceRelevance) ? result.sourceRelevance : []
+        } : {}),
         ...(publicStatus === "verification_failed" ? {
           message: result.verification && [
             "VERIFIER_ALL_PROVIDERS_FAILED",
