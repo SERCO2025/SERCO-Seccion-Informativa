@@ -122,6 +122,8 @@ function createResearchHttpHandler(provider, options = {}) {
       const publicStatus = independentlyVerified
         ? "completed"
         : result.status === "completed" ? "verification_failed" : result.status;
+      const noRelevantSources = publicStatus === "sources_only" &&
+        result.fallbackReason === "no_relevant_research_source";
       console.info("[research:http] request_completed", {
         requestId,
         platformRequestId,
@@ -139,9 +141,9 @@ function createResearchHttpHandler(provider, options = {}) {
           visitorAnswer: result.visitorAnswer,
           expandedAnswer: result.expandedAnswer
         } : {}),
-        ...(publicStatus === "sources_only" && result.fallbackReason === "no_relevant_research_source" ? {
-          message: "Las fuentes recuperadas no contienen evidencia directamente pertinente para responder la consulta. Se conservaron para revisión y no se elaboró una respuesta sustantiva.",
-          sourceRelevance: Array.isArray(result.sourceRelevance) ? result.sourceRelevance : []
+        ...(noRelevantSources ? {
+          fallbackReason: "no_relevant_research_source",
+          message: "La búsqueda no encontró fuentes directamente pertinentes. Los resultados descartados se conservaron únicamente en el expediente privado para revisión editorial; no se muestran como referencias al visitante."
         } : {}),
         ...(publicStatus === "verification_failed" ? {
           message: result.verification && [
@@ -153,7 +155,7 @@ function createResearchHttpHandler(provider, options = {}) {
             ? "La respuesta se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión."
             : "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
         } : {}),
-        sources: Array.isArray(result.sources) ? result.sources.map((source) => ({
+        sources: noRelevantSources ? [] : Array.isArray(result.sources) ? result.sources.map((source) => ({
           id: source.id,
           url: source.url,
           title: source.title,
