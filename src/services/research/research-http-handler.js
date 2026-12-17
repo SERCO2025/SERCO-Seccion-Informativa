@@ -139,14 +139,15 @@ function createResearchHttpHandler(provider, options = {}) {
         : null;
       const sourceRelevanceSchemaValid = sourceRelevanceValidationCode === null || sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
       const sourceRelevanceHasDirectSource = sourceRelevanceValidationCode === null;
-      const independentlyVerified = result.status === "completed" && sourceRelevanceHasDirectSource &&
+      const verificationIsIndependent = result.status === "completed" &&
         result.verification && result.verification.passed === true &&
         typeof result.answerProvider === "string" &&
         typeof result.verification.provider === "string" &&
         result.verification.provider !== result.answerProvider &&
         result.verification.method === "independent_model_and_exact_quote_check";
-      const invalidSourceRelevance = result.status === "completed" && !sourceRelevanceSchemaValid;
-      const noDirectlyRelevantSources = result.status === "completed" && sourceRelevanceSchemaValid && !sourceRelevanceHasDirectSource;
+      const independentlyVerified = verificationIsIndependent && sourceRelevanceHasDirectSource;
+      const invalidSourceRelevance = verificationIsIndependent && result.status === "completed" && !sourceRelevanceSchemaValid;
+      const noDirectlyRelevantSources = verificationIsIndependent && result.status === "completed" && sourceRelevanceSchemaValid && !sourceRelevanceHasDirectSource;
       const publicStatus = independentlyVerified ? "completed" :
         invalidSourceRelevance || noDirectlyRelevantSources ? "sources_only" :
         result.status === "completed" ? "verification_failed" : result.status;
