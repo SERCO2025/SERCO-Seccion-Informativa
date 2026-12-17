@@ -181,7 +181,8 @@ officialExpandedToggle.addEventListener("click",()=>{
   }
   const resultStatus=String(result.status||"").toLowerCase();
   const noRelevantSources=resultStatus==="sources_only"&&result.fallbackReason==="no_relevant_research_source";
-  if(result.sources.length===0&&!noRelevantSources){
+  const invalidSourceRelevance=resultStatus==="sources_only"&&result.fallbackReason==="source_relevance_invalid";
+  if(result.sources.length===0&&!noRelevantSources&&!invalidSourceRelevance){
    throw new Error("El servidor no entregó fuentes externas utilizables.");
   }
   const answerProvider=String(result.answerProvider||"").toLowerCase();
@@ -198,18 +199,19 @@ officialExpandedToggle.addEventListener("click",()=>{
    throw new Error("El servidor respondió, pero no entregó una respuesta verificada ni un expediente parcial utilizable. Estado: "+(resultStatus||"no especificado")+".");
   }
   report.textContent=hasVerifiedAnswer?result.visitorAnswer:
-   noRelevantSources
+   invalidSourceRelevance
+    ?(result.message||"No fue posible validar la clasificación de pertinencia de las fuentes. No se muestran referencias ni se elabora una respuesta.")
+    :noRelevantSources
     ?(result.message||"La búsqueda no encontró fuentes directamente pertinentes. No se elaboró una respuesta sustantiva.")
     :resultStatus==="verification_failed"
      ?(result.message||"La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión editorial; no se publicará una respuesta sin verificar.")
      :"Tavily recuperó fuentes, pero los proveedores de IA no completaron una síntesis validada. Se muestran los extractos disponibles para revisión; no constituyen una respuesta aprobada.";
   expandedAnswer.textContent=hasVerifiedAnswer?result.expandedAnswer:"";
   if(hasVerifiedAnswer)show(expandedAnswerToggle);else hide(expandedAnswerToggle);
-  research.querySelector("h2").textContent=hasVerifiedAnswer?"Respuesta complementaria":noRelevantSources?"Investigación sin fuentes pertinentes":"Fuentes recuperadas";
+  research.querySelector("h2").textContent=hasVerifiedAnswer?"Respuesta complementaria":invalidSourceRelevance?"Investigación bloqueada":noRelevantSources?"Investigación sin fuentes pertinentes":"Fuentes recuperadas";
   hide(expandedAnswerPanel);
   expandedAnswerToggle.textContent="Ver explicación ampliada";
   const sourcesHeading=el("researchSourcesHeading");
-  if(noRelevantSources)hide(sourcesHeading);else show(sourcesHeading);
   sources.replaceChildren();
   if(Array.isArray(result.sources))result.sources.forEach(source=>{
    if(!source||typeof source.url!=="string"||!/^https?:\/\//i.test(source.url))return;
@@ -221,8 +223,11 @@ officialExpandedToggle.addEventListener("click",()=>{
    }
    sources.appendChild(li);
   });
+  if(noRelevantSources||invalidSourceRelevance||sources.children.length===0)hide(sourcesHeading);else show(sourcesHeading);
   show(research);
-  busy(false,result.status==="verification_failed"
+  busy(false,invalidSourceRelevance
+   ?(result.persistence==="saved_partial_for_review"?"La clasificación de pertinencia no fue válida. No se mostraron fuentes ni respuesta; el expediente quedó guardado de forma privada para revisión editorial.":"La clasificación de pertinencia no fue válida. No se mostraron fuentes ni respuesta.")
+   :result.status==="verification_failed"
    ?(result.persistence==="saved_partial_for_review"?"Las fuentes se recuperaron. La síntesis no superó la verificación independiente y el expediente parcial quedó guardado para revisión editorial. No se publicó una respuesta sin verificar.":"Las fuentes se recuperaron, pero la síntesis no superó la verificación independiente.")
    :result.status==="sources_only"
     ?(noRelevantSources
