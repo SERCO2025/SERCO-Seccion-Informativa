@@ -60,7 +60,9 @@ function buildPartialResearchReport(result) {
     "",
     result.status === "verification_failed"
       ? "Estado: la síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas."
-      : "Estado: Tavily recuperó fuentes, pero ninguno de los proveedores de síntesis completó una explicación validada.",
+      : result.fallbackReason === "no_relevant_research_source"
+        ? "Estado: las fuentes recuperadas fueron evaluadas y ninguna resultó directamente pertinente; no se elaboró una respuesta sustantiva."
+        : "Estado: Tavily recuperó fuentes, pero ninguno de los proveedores de síntesis completó una explicación validada.",
     "Este expediente conserva la evidencia disponible y los intentos técnicos. No constituye una respuesta aprobada ni habilitada para recuperación.",
     "",
     "## Fuentes recuperadas"
@@ -221,7 +223,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               ].includes(verification.code)
                 ? "La síntesis se generó, pero no fue posible completar la verificación independiente porque los servicios verificadores no respondieron. No se habilitó para recuperación."
                 : "La síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas.")
-              : "La búsqueda externa recuperó fuentes, pero la síntesis de IA no pudo completarse.",
+              : result.fallbackReason === "no_relevant_research_source"
+                ? "Las fuentes recuperadas no resultaron directamente pertinentes para la consulta. Se conservaron para revisión editorial, pero no se elaboró una respuesta sustantiva."
+                : "La búsqueda externa recuperó fuentes, pero la síntesis de IA no pudo completarse.",
             "El expediente y los extractos se conservaron en el registro privado de investigación.",
             "Esta ficha no es una explicación validada y no está habilitada para recuperación por el asistente."
           ].join("\n"));
@@ -237,7 +241,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               ].includes(verification.code)
                 ? ". No fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores; no se habilitó para recuperación."
                 : ". La síntesis no superó la verificación independiente y no se habilitó para recuperación.")
-              : ". Las fuentes se conservaron para revisión editorial; la síntesis de IA no pudo completarse.");
+              : result.fallbackReason === "no_relevant_research_source"
+                ? ". Las fuentes recuperadas no fueron directamente pertinentes; se conservaron para revisión editorial sin elaborar una respuesta sustantiva."
+                : ". Las fuentes se conservaron para revisión editorial; la síntesis de IA no pudo completarse.");
         const researchDate = now().toISOString();
 
         console.info("[research:persistence] save_started", {
