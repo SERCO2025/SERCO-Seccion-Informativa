@@ -201,7 +201,7 @@ function createResearchHttpHandler(provider, options = {}) {
           publishedDate: source.publishedDate || null,
           score: typeof source.score === "number" ? source.score : null,
           excerpt: source.excerpt || ""
-        })) : [],
+        })),
         sourceCount: result.sourceCount || 0,
         persistence: result.persistence || "unknown",
         publication: result.publication || null,
