@@ -93,8 +93,8 @@ function buildContextualSearchQuery(query) {
   if (/\bperaltes?\b/.test(normalized)) {
     return [
       query,
-      "Contexto exclusivo de ingeniería civil y diseño geométrico de carreteras: peralte vial, inclinación o pendiente transversal de la calzada en curvas horizontales, elevación del borde exterior, equilibrio de fuerzas sobre vehículos, seguridad vial y drenaje superficial.",
-      "Prioriza manuales de proyecto geométrico de carreteras, organismos de transporte, institutos de ingeniería, universidades y normas viales. Descarta resultados sobre funciones de programación, gramática, idiomas, pruebas de conducción sin contenido técnico y cualquier acepción ajena al diseño vial."
+      "Contexto técnico de ingeniería civil, construcción y obras viales. Distingue al menos dos aplicaciones del peralte: (1) peralte estructural, como altura o dimensión total de la sección de vigas, trabes, losas y otros elementos, relacionada con rigidez, flexión, esfuerzos y capacidad para resistir cargas; (2) peralte vial, como inclinación transversal de la calzada en curvas, relacionada con equilibrio de fuerzas, seguridad y drenaje.",
+      "Busca evidencia para la acepción concreta de la consulta y conserva fuentes de ambas ramas cuando la pregunta sea general. Para construcción, prioriza diseño estructural, concreto reforzado, acero, secciones, claros, cargas y normas; para vías, manuales de proyecto geométrico y organismos de transporte. No afirmes que aumentar el peralte por sí solo garantiza resistencia: depende del diseño, materiales, armado, cargas y apoyos. Descarta programación, gramática, idiomas y acepciones náuticas sin relación con construcción o ingeniería civil."
     ].join(" ");
   }
   if (/\bvarillas?\b/.test(normalized) &&
@@ -149,7 +149,9 @@ function isOffTopicPeralteResult(source) {
   const hasPeralte = /\bperaltes?\b/.test(combined);
   if (!hasPeralte) return true;
   const roadEngineeringContext = /\b(carretera|carreteras|vial|viales|curva|curvas|calzada|vehiculo|vehiculos|fuerza centrifuga|pendiente transversal|inclinacion transversal|diseno geometrico|drenaje|pavimento|via|vias)\b/.test(combined);
-  return !roadEngineeringContext;
+  const structuralContext = /\b(estructura|estructural|construccion|edificacion|ingenieria civil|viga|vigas|trabe|trabes|losa|losas|seccion|seccion transversal|altura|canto|concreto|hormigon|acero|flexion|momento flector|rigidez|resistencia|carga|cargas|claro|claros|armado|refuerzo|elemento estructural)\b/.test(combined);
+  const nauticalTitle = /\b(barco|barcos|embarcacion|embarcaciones|navio|buque|nautica|navegacion)\b/.test(title);
+  return nauticalTitle || (!roadEngineeringContext && !structuralContext);
 }
 
 function isExcludedResearchSource(source) {
