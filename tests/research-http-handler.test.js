@@ -301,3 +301,22 @@ test("devuelve fuentes parciales sin exponer respuestas cuando Tavily no obtuvo 
   assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
   assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false);
 });
+
+
+test("distingue la indisponibilidad de verificadores de una verificación que rechaza afirmaciones", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "verification_failed",
+        verification: { passed: false, code: "VERIFIER_ALL_PROVIDERS_FAILED" },
+        query: input.query,
+        sources: [],
+        sourceCount: 0
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({ method: "POST", headers: {}, body: { query: "Consulta vial" } }, res);
+  assert.match(res.payload.message, /no fue posible completar la verificación independiente/);
+  assert.doesNotMatch(res.payload.message, /no superó la verificación/);
+});
