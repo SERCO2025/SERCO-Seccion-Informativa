@@ -34,6 +34,7 @@ function completedResult() {
     internalReport: "INFORME INTERNO CONFIDENCIAL: análisis completo de fuentes [1].",
     visitorAnswer: "Una trabe es un elemento estructural que transmite cargas hacia sus apoyos [1].",
     expandedAnswer: "En una estructura, la trabe recibe cargas y las conduce hacia columnas u otros apoyos [1].",
+    sourceRelevance: [{ sourceId: 1, classification: "direct", reason: "La fuente aborda directamente la función estructural de una trabe." }],
     claimEvidence: [
       { section: "internalReport", claim: "análisis completo de fuentes [1].", assessment: "supported", sourceIds: [1] },
       { section: "visitorAnswer", claim: "Una trabe es un elemento estructural que transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
@@ -75,6 +76,8 @@ test("guarda las tres piezas, las evidencias y las fuentes de una síntesis comp
   assert.equal(document._research_private.internal_report, completedResult().internalReport);
   assert.match(document._research_private.internal_report_html, /INFORME INTERNO CONFIDENCIAL/);
   assert.equal(document._research_private.claim_evidence.length, 3);
+  assert.equal(document._research_private.source_relevance[0].classification, "direct");
+  assert.equal(document._research_private.sources_snapshot[0].relevance_classification, "direct");
   assert.equal(document._research_private.verification.passed, true);
   assert.equal(document._research_private.verification.provider, "groq");
   assert.equal(document._research_private.sources_snapshot[0].evidence_origin, "tavily_extract");
@@ -86,6 +89,57 @@ test("guarda las tres piezas, las evidencias y las fuentes de una síntesis comp
   assert.equal(Object.hasOwn(document.editorial_metadata, "claim_evidence_index"), false);
 });
 
+
+
+test("excluye fuentes irrelevantes de las referencias públicas y las conserva en el expediente privado", async () => {
+  let document;
+  const resultData = completedResult();
+  resultData.sources = [
+    source(),
+    source({
+      id: 2,
+      title: "Peralta: biografía personal",
+      url: "https://example.net/peralta",
+      excerpt: "Contenido biográfico sin relación con ingeniería estructural.",
+      extractedContent: "Información sobre una persona cuyo apellido coincide parcialmente con el término consultado.",
+      evidenceText: "Información biográfica sin relación con la consulta técnica.",
+      images: []
+    })
+  ];
+  resultData.sourceRelevance = [
+    { sourceId: 1, classification: "direct", reason: "La fuente explica directamente la función estructural de una trabe." },
+    { sourceId: 2, classification: "irrelevant", reason: "La página trata de una persona y no del concepto técnico consultado." }
+  ];
+  const provider = createPersistingResearchProvider(
+    { async research() { return resultData; } },
+    { async save(input) {
+      document = input.document;
+      return { saved: { article_id: "article-relevance", public_id: "public-relevance", version_number: 1 }, chunk_count: 1 };
+    } },
+    { verifier: { async verify() {
+      return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_model_and_exact_quote_check", claims: [] };
+    } } }
+  );
+
+  await provider.research({ query: "¿Qué es una trabe?" });
+  assert.equal(document.sources.length, 1);
+  assert.equal(document.sources[0].source_url, "https://example.org/estructuras");
+  assert.equal(document._research_private.sources_snapshot.length, 2);
+  assert.equal(document._research_private.sources_snapshot[1].relevance_classification, "irrelevant");
+  assert.equal(document._research_private.source_relevance.length, 2);
+  assert.equal(document.editorial_metadata.recovered_source_count, 2);
+  assert.equal(document.editorial_metadata.directly_relevant_source_count, 1);
+});
+
+test("explica que la evidencia fue irrelevante y no que falló la síntesis", () => {
+  const report = buildPartialResearchReport({
+    query: "¿Quién es Peralta?",
+    fallbackReason: "no_relevant_research_source",
+    sources: [source()],
+    providerAttempts: [{ provider: "gemini", code: "NO_RELEVANT_RESEARCH_SOURCE" }]
+  });
+  assert.match(report, /ninguna resultó directamente pertinente/);
+});
 
 test("una síntesis sin verificación independiente se conserva solo en el expediente privado", async () => {
   let document;
