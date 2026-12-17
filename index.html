@@ -48,7 +48,7 @@ button:disabled{opacity:.55;cursor:wait}.panel{max-width:820px;margin:18px auto 
 <h2>Respuesta complementaria</h2><p id="researchReport"></p>
 <button id="expandedAnswerToggle" class="secondary" type="button">Ver explicación ampliada</button>
 <div id="expandedAnswerPanel" class="hidden"><h2>Explicación ampliada</h2><p id="expandedAnswer"></p></div>
-<h2>Fuentes consultadas</h2><ol class="sources" id="researchSources"></ol>
+<h2 id="researchSourcesHeading">Fuentes consultadas</h2><ol class="sources" id="researchSources"></ol>
 </section>
 <div class="status" id="status"></div>
 </section>
@@ -176,10 +176,14 @@ officialExpandedToggle.addEventListener("click",()=>{
  researchAllowed=true;hide(consent);busy(true,"Buscando fuentes en Internet con Tavily y preparando el análisis con los motores de IA disponibles...");
  try{
   const result=await post("/api/research-public",{query:pendingQuery});
-  if(!result||!Array.isArray(result.sources)||result.sources.length===0){
-   throw new Error("El servidor no entregó fuentes externas utilizables.");
+  if(!result||!Array.isArray(result.sources)){
+   throw new Error("El servidor no entregó una respuesta de investigación válida.");
   }
   const resultStatus=String(result.status||"").toLowerCase();
+  const noRelevantSources=resultStatus==="sources_only"&&result.fallbackReason==="no_relevant_research_source";
+  if(result.sources.length===0&&!noRelevantSources){
+   throw new Error("El servidor no entregó fuentes externas utilizables.");
+  }
   const answerProvider=String(result.answerProvider||"").toLowerCase();
   const providerNames={"gemini":"GEMINI","groq":"GROQ","cloudflare-workers-ai":"CLOUDFLARE WORKERS AI"};
   const providerLabel=providerNames[answerProvider]||"IA";
@@ -194,14 +198,18 @@ officialExpandedToggle.addEventListener("click",()=>{
    throw new Error("El servidor respondió, pero no entregó una respuesta verificada ni un expediente parcial utilizable. Estado: "+(resultStatus||"no especificado")+".");
   }
   report.textContent=hasVerifiedAnswer?result.visitorAnswer:
-   resultStatus==="verification_failed"
-    ?(result.message||"La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión editorial; no se publicará una respuesta sin verificar.")
-    :"Tavily recuperó fuentes, pero los proveedores de IA no completaron una síntesis validada. Se muestran los extractos disponibles para revisión; no constituyen una respuesta aprobada.";
+   noRelevantSources
+    ?(result.message||"La búsqueda no encontró fuentes directamente pertinentes. No se elaboró una respuesta sustantiva.")
+    :resultStatus==="verification_failed"
+     ?(result.message||"La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión editorial; no se publicará una respuesta sin verificar.")
+     :"Tavily recuperó fuentes, pero los proveedores de IA no completaron una síntesis validada. Se muestran los extractos disponibles para revisión; no constituyen una respuesta aprobada.";
   expandedAnswer.textContent=hasVerifiedAnswer?result.expandedAnswer:"";
   if(hasVerifiedAnswer)show(expandedAnswerToggle);else hide(expandedAnswerToggle);
-  research.querySelector("h2").textContent=hasVerifiedAnswer?"Respuesta complementaria":"Fuentes recuperadas";
+  research.querySelector("h2").textContent=hasVerifiedAnswer?"Respuesta complementaria":noRelevantSources?"Investigación sin fuentes pertinentes":"Fuentes recuperadas";
   hide(expandedAnswerPanel);
   expandedAnswerToggle.textContent="Ver explicación ampliada";
+  const sourcesHeading=el("researchSourcesHeading");
+  if(noRelevantSources)hide(sourcesHeading);else show(sourcesHeading);
   sources.replaceChildren();
   if(Array.isArray(result.sources))result.sources.forEach(source=>{
    if(!source||typeof source.url!=="string"||!/^https?:\/\//i.test(source.url))return;
@@ -217,7 +225,9 @@ officialExpandedToggle.addEventListener("click",()=>{
   busy(false,result.status==="verification_failed"
    ?(result.persistence==="saved_partial_for_review"?"Las fuentes se recuperaron. La síntesis no superó la verificación independiente y el expediente parcial quedó guardado para revisión editorial. No se publicó una respuesta sin verificar.":"Las fuentes se recuperaron, pero la síntesis no superó la verificación independiente.")
    :result.status==="sources_only"
-    ?(result.persistence==="saved_partial_for_review"?"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; el expediente parcial quedó guardado de forma privada para revisión editorial. No es contenido aprobado ni está habilitado para la IA.":"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; no fue posible guardar el expediente para revisión editorial.")
+    ?(noRelevantSources
+      ?(result.persistence==="saved_partial_for_review"?"Búsqueda terminada. No se encontraron fuentes pertinentes; los resultados descartados quedaron únicamente en el expediente privado para revisión editorial.":"Búsqueda terminada. No se encontraron fuentes pertinentes y no fue posible guardar el expediente editorial.")
+      :result.persistence==="saved_partial_for_review"?"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; el expediente parcial quedó guardado de forma privada para revisión editorial. No es contenido aprobado ni está habilitado para la IA.":"Búsqueda terminada. Se muestran las fuentes externas sin síntesis de IA; no fue posible guardar el expediente para revisión editorial.")
     :result.persistence==="saved_for_review"?"Investigación terminada y registrada para revisión editorial como "+(result.publication?.publicId||"publicación SERCO")+".":"Investigación terminada y disponible arriba, pero no se pudo registrar en la biblioteca editorial.");
   research.scrollIntoView({behavior:"smooth",block:"start"});
  }catch(error){
