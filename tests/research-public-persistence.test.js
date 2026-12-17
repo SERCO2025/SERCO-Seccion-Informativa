@@ -103,7 +103,7 @@ test("excluye fuentes irrelevantes de las referencias públicas y las conserva e
       excerpt: "Contenido biográfico sin relación con ingeniería estructural.",
       extractedContent: "Información sobre una persona cuyo apellido coincide parcialmente con el término consultado.",
       evidenceText: "Información biográfica sin relación con la consulta técnica.",
-      images: []
+      images: [{ url: "https://cdn.example.net/trabe-irrelevante.jpg", description: "Imagen de una persona sin relación con el elemento estructural." }]
     })
   ];
   resultData.sourceRelevance = [
@@ -126,6 +126,10 @@ test("excluye fuentes irrelevantes de las referencias públicas y las conserva e
   assert.equal(document.sources[0].source_url, "https://example.org/estructuras");
   assert.equal(document._research_private.sources_snapshot.length, 2);
   assert.equal(document._research_private.sources_snapshot[1].relevance_classification, "irrelevant");
+  assert.equal(document._research_private.sources_snapshot[1].images.length, 1);
+  assert.equal(document._research_private.sources_snapshot[1].images[0].url, "https://cdn.example.net/trabe-irrelevante.jpg");
+  assert.equal(document._research_private.research_metadata.media_candidates.length, 1);
+  assert.equal(document._research_private.research_metadata.media_candidates[0].source_url, "https://example.org/estructuras");
   assert.equal(document._research_private.source_relevance.length, 2);
   assert.equal(document.editorial_metadata.recovered_source_count, 2);
   assert.equal(document.editorial_metadata.directly_relevant_source_count, 1);
