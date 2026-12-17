@@ -104,7 +104,7 @@ function diagnoseSourceRelevance(value, sourceCount) {
 function hasNonDirectSourceCitation(sections, sourceRelevance) {
   const classificationById = new Map(sourceRelevance.map((item) => [item.sourceId, item.classification]));
   return Object.values(sections || {}).some((section) =>
-    [...String(section || "").matchAll(/\[(\d+)\]/g)].some((match) => classificationById.get(Number(match[1])) !== "direct")
+    [...String(section || "").matchAll(/\[(\d+)\]/g)].some((match) => classificationById.has(Number(match[1])) && classificationById.get(Number(match[1])) !== "direct")
   );
 }
 
