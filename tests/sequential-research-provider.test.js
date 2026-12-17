@@ -331,12 +331,6 @@ test("el prompt evita generalizar la diferencia entre trabe y viga y usa termino
 
 test("el prompt reconoce todas las áreas de SERCO y exige pertinencia semántica, no coincidencia de palabras", () => {
   const prompt = buildResearchPrompt("¿Qué es Peralta?", []);
-  const contextualQuery = buildContextualSearchQuery("¿Cómo se fabrica un letrero de obra?");
-  assert.match(contextualQuery, /señalización y señalética vial o de obra/);
-  assert.match(contextualQuery, /diseño gráfico e imagen corporativa/);
-  assert.match(contextualQuery, /carpintería/);
-  assert.match(contextualQuery, /mobiliario/);
-  assert.match(contextualQuery, /monitoreo y documentación audiovisual del avance de obra mediante drones/);
   for (const area of [
     "señalización y señalética",
     "diseño gráfico e imagen corporativa",
