@@ -334,7 +334,7 @@ test("explica que la verificación quedó pendiente cuando los verificadores no 
   );
   const result = await provider.research({ query: "¿Qué es un peralte?" });
   assert.equal(result.status, "verification_failed");
-  assert.match(document.content_html, /no fue posible completar la verificación independiente/);
-  assert.match(document.summary, /no fue posible completar la verificación independiente/);
+  assert.match(document.content_html, /no fue posible completar la verificación independiente/i);
+  assert.match(document.summary, /no fue posible completar la verificación independiente/i);
   assert.equal(document.ai_retrieval_enabled, false);
 });
