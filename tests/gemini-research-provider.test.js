@@ -143,9 +143,9 @@ test("no sintetiza ni cita fuentes cuando Gemini las clasifica como irrelevantes
         return {
           provider: "tavily",
           results: [{
-            url: "https://example.org/peralta",
-            title: "Peralta: biografía",
-            content: "Información biográfica sobre una persona."
+            url: "https://example.org/trabe-apellido",
+            title: "Trabe: origen de un apellido",
+            content: "Información genealógica sobre el origen y distribución de un apellido."
           }]
         };
       }
@@ -176,7 +176,7 @@ test("no sintetiza ni cita fuentes cuando Gemini las clasifica como irrelevantes
     })
   });
 
-  const result = await provider.research({ query: "¿Qué es un peralte?" });
+  const result = await provider.research({ query: "¿Qué significa Trabe?" });
   assert.equal(result.status, "sources_only");
   assert.equal(result.fallbackReason, "no_relevant_research_source");
   assert.equal(result.sourceRelevance[0].classification, "irrelevant");
