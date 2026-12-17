@@ -105,6 +105,32 @@ test("no expone el contenido extraído interno de las páginas en la respuesta p
 });
 
 
+
+test("informa cuando ninguna fuente es pertinente y conserva su clasificación editorial", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "sources_only",
+        fallbackReason: "no_relevant_research_source",
+        query: input.query,
+        visitorAnswer: "No se encontró evidencia directamente pertinente.",
+        sourceRelevance: [
+          { sourceId: 1, classification: "irrelevant", reason: "La fuente trata de un apellido, no del concepto consultado." }
+        ],
+        sources: [{ id: 1, url: "https://example.org/persona", title: "Origen de un apellido", excerpt: "Extracto biográfico" }],
+        sourceCount: 1
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({ method: "POST", headers: {}, body: { query: "¿Qué significa Trabe?" } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.status, "sources_only");
+  assert.match(res.payload.message, /no contienen evidencia directamente pertinente/);
+  assert.equal(res.payload.sourceRelevance[0].classification, "irrelevant");
+  assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
+});
+
 test("bloquea las respuestas cuando la síntesis no tiene verificación independiente aprobada", async () => {
   const handler = createResearchHttpHandler({
     async research(input) {
