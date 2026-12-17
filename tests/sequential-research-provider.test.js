@@ -993,10 +993,24 @@ test("contextualiza zapatas como cimentación y excluye resultados de calzado, n
 });
 
 
-test("normaliza mayúsculas en términos técnicos sin confundir apellidos parecidos", () => {
-  const lowercase = buildContextualSearchQuery("¿Qué es un peralte?");
-  const uppercase = buildContextualSearchQuery("¿QUÉ ES UN PERALTE?");
-  assert.equal(uppercase, lowercase);
+test("ignora mayúsculas y minúsculas al reconocer términos en todas las consultas técnicas", () => {
+  const queries = [
+    ["¿Qué es un peralte?", "¿QUÉ ES UN PERALTE?"],
+    ["¿Qué son las trabes?", "¿QUÉ SON LAS TRABES?"],
+    ["¿Qué es una zapata?", "¿QUÉ ES UNA ZAPATA?"],
+    ["¿Cómo se realiza un deslinde?", "¿CÓMO SE REALIZA UN DESLINDE?"],
+    ["¿Qué son las varillas?", "¿QUÉ SON LAS VARILLAS?"]
+  ];
+
+  for (const [original, uppercase] of queries) {
+    const originalResult = buildContextualSearchQuery(original);
+    const uppercaseResult = buildContextualSearchQuery(uppercase);
+    const originalContext = originalResult.slice(original.length);
+    const uppercaseContext = uppercaseResult.slice(uppercase.length);
+
+    assert.equal(uppercaseContext, originalContext);
+    assert.ok(uppercaseResult.startsWith(uppercase));
+  }
 
   const surname = buildContextualSearchQuery("¿Quién es Peralta?");
   assert.doesNotMatch(surname, /peralte estructural|peralte vial/i);
