@@ -993,6 +993,16 @@ test("contextualiza zapatas como cimentación y excluye resultados de calzado, n
 });
 
 
+test("normaliza mayúsculas en términos técnicos sin confundir apellidos parecidos", () => {
+  const lowercase = buildContextualSearchQuery("¿Qué es un peralte?");
+  const uppercase = buildContextualSearchQuery("¿QUÉ ES UN PERALTE?");
+  assert.equal(uppercase, lowercase);
+
+  const surname = buildContextualSearchQuery("¿Quién es Peralta?");
+  assert.doesNotMatch(surname, /peralte estructural|peralte vial/i);
+  assert.match(surname, /¿Quién es Peralta\?/);
+});
+
 test("contextualiza peraltes en ingeniería estructural y vial, y excluye acepciones ajenas", () => {
   const contextual = buildContextualSearchQuery("¿Qué es un peralte y cuál es su función?");
   assert.match(contextual, /peralte estructural/);
