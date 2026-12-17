@@ -213,7 +213,10 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       });
       const researchSources = Array.isArray(result.sources) ? result.sources : [];
       const sourceRelevanceValidationCode = diagnosePersistedSourceRelevance(researchSources, result.sourceRelevance);
+      const sourceRelevanceSchemaValid = sourceRelevanceValidationCode === null ||
+        sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
       const sourceRelevanceIsValid = sourceRelevanceValidationCode === null;
+      const sourceRelevanceHasNoDirectSource = sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
       const sourceRelevanceById = new Map(
         (Array.isArray(result.sourceRelevance) ? result.sourceRelevance : [])
           .filter((item) => item && typeof item === "object" && !Array.isArray(item))
@@ -230,7 +233,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           : "sources_only";
       // Las fuentes sin clasificación íntegra se conservan en la ficha de revisión,
       // pero nunca habilitan recuperación ni selección de multimedia.
-      const editorialSources = sourceRelevanceIsValid ? directlyRelevantSources : researchSources;
+      const editorialSources = sourceRelevanceSchemaValid && sourceRelevanceIsValid
+        ? directlyRelevantSources
+        : researchSources;
       const sources = mapResearchSources(editorialSources);
       const mediaCandidates = sourceRelevanceIsValid
         ? discoverPublisherMediaCandidates(directlyRelevantSources, {
@@ -252,7 +257,8 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       try {
         if (!sources.length) throw new Error("La investigación no devolvió fuentes bibliográficas registrables.");
 
-        const sourceRelevanceInvalid = result.status === "completed" && !sourceRelevanceIsValid;
+        const sourceRelevanceInvalid = result.status === "completed" && !sourceRelevanceSchemaValid;
+        const noDirectlyRelevantSource = result.status === "completed" && sourceRelevanceHasNoDirectSource;
         const publicContent = completed
           ? buildCompletedPublicHtml(result)
           : reportToHtml([
@@ -260,7 +266,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             "",
             sourceRelevanceInvalid
               ? "La síntesis no se habilitó porque la clasificación de pertinencia de las fuentes falta, está incompleta o no coincide con las fuentes recuperadas. Se conservaron los materiales para revisión editorial; no se habilitó recuperación ni multimedia."
-              : verificationStatus === "verification_failed"
+              : noDirectlyRelevantSource
+                ? "La clasificación de las fuentes se completó, pero ninguna resultó directamente pertinente. No se elaboró una respuesta sustantiva ni se habilitó recuperación o multimedia."
+                : verificationStatus === "verification_failed"
               ? (verification.code && [
                 "VERIFIER_ALL_PROVIDERS_FAILED",
                 "VERIFIER_PROVIDER_UNAVAILABLE",
@@ -280,7 +288,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           : "Expediente parcial de investigación externa sobre " + result.query +
             (sourceRelevanceInvalid
               ? ". La clasificación de pertinencia de las fuentes no es íntegra; el contenido quedó bloqueado para recuperación y multimedia."
-              : verificationStatus === "verification_failed"
+              : noDirectlyRelevantSource
+                ? ". Ninguna fuente recuperada resultó directamente pertinente; no se habilitó recuperación ni multimedia."
+                : verificationStatus === "verification_failed"
               ? (verification.code && [
                 "VERIFIER_ALL_PROVIDERS_FAILED",
                 "VERIFIER_PROVIDER_UNAVAILABLE",
@@ -339,9 +349,12 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               source_count: sources.length,
               recovered_source_count: Array.isArray(result.sources) ? result.sources.length : 0,
               directly_relevant_source_count: directlyRelevantSources.length,
-              source_relevance_valid: sourceRelevanceIsValid,
+              source_relevance_valid: sourceRelevanceSchemaValid,
+              source_relevance_has_direct_source: sourceRelevanceIsValid,
               source_relevance_validation_code: sourceRelevanceValidationCode,
-              review_reason: sourceRelevanceInvalid ? "SOURCE_RELEVANCE_INVALID" : null,
+              review_reason: sourceRelevanceInvalid
+                ? "SOURCE_RELEVANCE_INVALID"
+                : noDirectlyRelevantSource ? "NO_DIRECTLY_RELEVANT_SOURCE" : null,
               media_candidate_count: mediaCandidates.length
             },
             _research_private: {
@@ -362,7 +375,8 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
               claim_evidence: Array.isArray(result.claimEvidence) ? result.claimEvidence : [],
               source_relevance: Array.isArray(result.sourceRelevance) ? result.sourceRelevance : [],
               source_relevance_validation: {
-                valid: sourceRelevanceIsValid,
+                valid: sourceRelevanceSchemaValid,
+                has_direct_source: sourceRelevanceIsValid,
                 code: sourceRelevanceValidationCode
               },
               sources_snapshot: (Array.isArray(result.sources) ? result.sources : []).map((source) => ({
@@ -390,7 +404,8 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
                 search_queries: Array.isArray(result.searchQueries) ? result.searchQueries : [],
                 search_usage: result.searchUsage || null,
                 claim_evidence_method: result.claimEvidenceMethod || null,
-                source_relevance_valid: sourceRelevanceIsValid,
+                source_relevance_valid: sourceRelevanceSchemaValid,
+                source_relevance_has_direct_source: sourceRelevanceIsValid,
                 source_relevance_validation_code: sourceRelevanceValidationCode,
                 verification_provider: verification.provider || null,
                 verification_model: verification.model || null,
