@@ -147,10 +147,10 @@ function createResearchHttpHandler(provider, options = {}) {
         typeof result.verification.provider === "string" &&
         result.verification.provider !== result.answerProvider &&
         result.verification.method === "independent_model_and_exact_quote_check";
-      const invalidSourceRelevance = shouldValidateSourceRelevance && !sourceRelevanceSchemaValid;
+      const invalidSourceRelevance = !sourceRelevanceSchemaValid && (researchSources.length > 0 || verificationIsIndependent);
       const noDirectlyRelevantSources = sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
       const independentlyVerified = verificationIsIndependent && sourceRelevanceHasDirectSource;
-      const publicStatus = invalidSourceRelevance || noDirectlyRelevantSources ? "sources_only" :
+      const publicStatus = (invalidSourceRelevance && result.status === "completed") || noDirectlyRelevantSources ? "sources_only" :
         independentlyVerified ? "completed" :
         result.status === "completed" ? "verification_failed" : result.status;
       const noRelevantSources = publicStatus === "sources_only" &&
@@ -184,7 +184,7 @@ function createResearchHttpHandler(provider, options = {}) {
           fallbackReason: "no_relevant_research_source",
           message: "La búsqueda no encontró fuentes directamente pertinentes. Los resultados descartados se conservaron únicamente en el expediente privado para revisión editorial; no se muestran como referencias al visitante."
         } : {}),
-        ...(publicStatus === "verification_failed" ? {
+        ...(publicStatus === "verification_failed" && !invalidSourceRelevance ? {
           message: result.verification && [
             "VERIFIER_ALL_PROVIDERS_FAILED",
             "VERIFIER_PROVIDER_UNAVAILABLE",
