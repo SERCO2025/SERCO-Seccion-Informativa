@@ -153,7 +153,7 @@ function createResearchHttpHandler(provider, options = {}) {
       const publicStatus = (invalidSourceRelevance && result.status === "completed") || noDirectlyRelevantSources ? "sources_only" :
         independentlyVerified ? "completed" :
         result.status === "completed" ? "verification_failed" : result.status;
-      const noRelevantSources = publicStatus === "sources_only" &&
+      const noRelevantSources = publicStatus === "sources_only" && !invalidSourceRelevance &&
         (result.fallbackReason === "no_relevant_research_source" || noDirectlyRelevantSources);
       const publicSources = sourceRelevanceSchemaValid && sourceRelevanceHasDirectSource
         ? researchSources.filter((source) =>
