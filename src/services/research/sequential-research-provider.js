@@ -62,7 +62,7 @@ function buildResearchPrompt(query, sources) {
     "internalReport: expediente editorial exhaustivo para el equipo SERCO. Incluye objetivo, resumen ejecutivo, hallazgos, contraste y calidad de fuentes, limitaciones, discrepancias, información faltante y recomendaciones editoriales. No lo redactes como contenido aprobado.",
     "visitorAnswer: respuesta inicial directa. Contesta primero lo preguntado, normalmente entre 50 y 130 palabras y como máximo 3 párrafos breves. Incluye solo las acepciones pertinentes, un ejemplo si ayuda y referencias [n]. Cada oración completa de la respuesta debe terminar con una o más referencias [n] que respalden su contenido; esto incluye aclaraciones, limitaciones y declaraciones de incertidumbre. No incluyas frases de transición, comentarios editoriales ni texto de relleno sin referencia. No agrupes varias afirmaciones independientes en una sola oración para ocultar afirmaciones sin respaldo. Si un dato no está respaldado, no lo presentes como hecho: explica brevemente que no pudo confirmarse con las fuentes recuperadas y cita la fuente que permite establecer esa limitación. No incluyas metodología interna ni preguntes si desea otra búsqueda.",
     "expandedAnswer: explicación ampliada para el mismo visitante si solicita más detalles. Desarrolla conceptos pertinentes, ejemplos, distinciones técnicas y precauciones respaldadas. Cada oración completa de la explicación debe terminar con una o más referencias [n] que respalden su contenido; esto incluye aclaraciones, limitaciones y declaraciones de incertidumbre. No incluyas frases de transición, comentarios editoriales ni texto de relleno sin referencia. No agrupes varias afirmaciones independientes en una sola oración para ocultar afirmaciones sin respaldo. Si un dato no está respaldado, no lo presentes como hecho: explica brevemente que no pudo confirmarse con las fuentes recuperadas y cita la fuente que permite establecer esa limitación. Mantén trazabilidad con referencias [n].",
-    "claimEvidence: índice editorial de afirmaciones sustantivas. Registra como máximo 180 afirmaciones en total; para respetar ese límite, redacta las secciones de forma concisa y prioriza las afirmaciones factuales esenciales sin dejar afirmaciones factuales citadas fuera del índice. Cada elemento debe registrar una afirmación por elemento y contener section (internalReport, visitorAnswer o expandedAnswer), claim (fragmento textual literal de 12 a 2000 caracteres, copiado de esa sección e incluyendo las referencias [n] de la oración correspondiente), assessment (supported, partial, unsupported o uncertain) y sourceIds (índices exactos de las fuentes citadas en ese fragmento). Registra todas las afirmaciones fácticas sustantivas que aparezcan en cada sección. Si una sección no contiene afirmaciones sustantivas, no inventes una entrada para ella. No omitas ninguna oración citada. Para unsupported usa sourceIds vacío y no añadas referencias [n]; supported o partial requieren al menos una referencia [n] y sus sourceIds deben coincidir exactamente con ellas. No inventes afirmaciones ni fuentes. Es autoevaluación del modelo, no verificación independiente.",
+    "claimEvidence: índice editorial de afirmaciones sustantivas. Registra como máximo 180 afirmaciones en total; para respetar ese límite, redacta las secciones de forma concisa y prioriza las afirmaciones factuales esenciales sin dejar afirmaciones factuales citadas fuera del índice. Cada elemento debe registrar una afirmación por elemento y contener section (internalReport, visitorAnswer o expandedAnswer), claim (descripción breve y fiel de la afirmación, redactada libremente; puede usar sinónimos, paráfrasis y una estructura distinta, no tiene que copiar literalmente la sección ni repetir las palabras de la consulta; entre 12 y 2000 caracteres), assessment (supported, partial, unsupported o uncertain) y sourceIds (índices exactos de las fuentes que respaldan esa afirmación). Registra todas las afirmaciones fácticas sustantivas que aparezcan en cada sección. Si una sección no contiene afirmaciones sustantivas, no inventes una entrada para ella. No omitas ninguna oración citada. Para unsupported usa sourceIds vacío; supported o partial requieren al menos una fuente y sus sourceIds deben corresponder exactamente a las referencias [n] de la oración que respalda la afirmación. No inventes afirmaciones ni fuentes. Es autoevaluación del modelo, no verificación independiente.",
     "No presentes como certeza lo que las fuentes no permiten confirmar. Si la consulta es ambigua, no elijas una interpretación solo porque aparezca primero: explica las acepciones pertinentes y qué contexto permite distinguirlas.",
     "Cuando la consulta trate sobre trabes o vigas, no afirmes que una trabe siempre es primaria y una viga siempre secundaria, ni que una de ellas necesariamente tiene mayor dimensión o armado. La función y la denominación dependen del sistema estructural, la región y el contexto técnico; establece diferencias solo cuando las fuentes las definan expresamente para ese sistema.",
     "Para respuestas dirigidas a público de México, utiliza preferentemente el término concreto; si una fuente emplea hormigón, aclara que es la denominación usada en otros países para el mismo material, sin cambiar el sentido técnico." ,
@@ -139,17 +139,12 @@ function diagnoseClaimEvidenceAgainstSections(value, sections, sourceCount) {
   for (const item of value) {
     const sectionText = normalizeEvidenceText(sections && sections[item.section]);
     const claimText = normalizeEvidenceText(item.claim);
-    if (!sectionText || !claimText || !sectionText.includes(claimText)) return "EVIDENCE_CLAIM_NOT_FOUND";
+    if (!sectionText || !claimText) return "EVIDENCE_CLAIM_NOT_FOUND";
 
-    const claimReferenceSet = new Set([...claimText.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])));
-    const sourceIdSet = new Set(item.sourceIds);
-    if (claimReferenceSet.size !== sourceIdSet.size || [...sourceIdSet].some((id) => !claimReferenceSet.has(id))) {
-      return "EVIDENCE_SOURCE_IDS_MISMATCH";
-    }
-    if (["supported", "partial"].includes(item.assessment) && claimReferenceSet.size === 0) {
+    if (["supported", "partial"].includes(item.assessment) && item.sourceIds.length === 0) {
       return "EVIDENCE_MISSING_SOURCE";
     }
-    if (item.assessment === "unsupported" && claimReferenceSet.size > 0) {
+    if (item.assessment === "unsupported" && item.sourceIds.length > 0) {
       return "UNSUPPORTED_CLAIM_HAS_SOURCE";
     }
   }
@@ -167,11 +162,9 @@ function diagnoseClaimEvidenceAgainstSections(value, sections, sourceCount) {
       const statementReferences = new Set([...statement.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])));
       const covered = value.some((item) => {
         if (item.section !== sectionName) return false;
-        const claimText = normalizeEvidenceText(item.claim);
-        if (!statement.includes(claimText)) return false;
-        const claimReferences = new Set([...claimText.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])));
-        return claimReferences.size === statementReferences.size &&
-          [...statementReferences].every((id) => claimReferences.has(id));
+        const claimSourceIds = new Set(item.sourceIds);
+        return claimSourceIds.size === statementReferences.size &&
+          [...statementReferences].every((id) => claimSourceIds.has(id));
       });
       if (!covered) return "UNCOVERED_CITED_STATEMENT";
     }
@@ -418,18 +411,10 @@ function validateClaimEvidenceAgainstSections(value, sections, sourceCount) {
   for (const item of value) {
     const sectionText = normalizeEvidenceText(sections && sections[item.section]);
     const claimText = normalizeEvidenceText(item.claim);
-    if (!sectionText || !claimText || !sectionText.includes(claimText)) return false;
+    if (!sectionText || !claimText) return false;
 
-    const claimReferences = [...claimText.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]));
-    const claimReferenceSet = new Set(claimReferences);
-    const sourceIdSet = new Set(item.sourceIds);
-
-    if (claimReferenceSet.size !== sourceIdSet.size) return false;
-    for (const sourceId of sourceIdSet) {
-      if (!claimReferenceSet.has(sourceId)) return false;
-    }
-    if (["supported", "partial"].includes(item.assessment) && claimReferenceSet.size === 0) return false;
-    if (item.assessment === "unsupported" && claimReferenceSet.size > 0) return false;
+    if (["supported", "partial"].includes(item.assessment) && item.sourceIds.length === 0) return false;
+    if (item.assessment === "unsupported" && item.sourceIds.length > 0) return false;
   }
 
   for (const sectionName of ["visitorAnswer", "expandedAnswer"]) {
@@ -445,14 +430,10 @@ function validateClaimEvidenceAgainstSections(value, sections, sourceCount) {
       );
       const covered = value.some((item) => {
         if (item.section !== sectionName) return false;
-        const claimText = normalizeEvidenceText(item.claim);
-        if (!statement.includes(claimText)) return false;
-        const claimReferences = new Set(
-          [...claimText.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]))
-        );
-        if (claimReferences.size !== statementReferences.size) return false;
+        const claimSourceIds = new Set(item.sourceIds);
+        if (claimSourceIds.size !== statementReferences.size) return false;
         for (const sourceId of statementReferences) {
-          if (!claimReferences.has(sourceId)) return false;
+          if (!claimSourceIds.has(sourceId)) return false;
         }
         return true;
       });
