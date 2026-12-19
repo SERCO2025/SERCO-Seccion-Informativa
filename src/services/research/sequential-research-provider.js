@@ -158,15 +158,18 @@ function diagnoseClaimEvidenceAgainstSections(value, sections, sourceCount) {
 
   for (const sectionName of sectionNames) {
     const statements = splitCitedStatements(sections && sections[sectionName]);
-    for (const statement of statements) {
-      const statementReferences = new Set([...statement.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])));
-      const covered = value.some((item) => {
-        if (item.section !== sectionName) return false;
-        const claimSourceIds = new Set(item.sourceIds);
-        return claimSourceIds.size === statementReferences.size &&
-          [...statementReferences].every((id) => claimSourceIds.has(id));
-      });
-      if (!covered) return "UNCOVERED_CITED_STATEMENT";
+    const sectionEvidence = value.filter((item) => item.section === sectionName);
+    if (sectionEvidence.length !== statements.length) return "UNCOVERED_CITED_STATEMENT";
+
+    for (let index = 0; index < statements.length; index += 1) {
+      const statementReferences = new Set(
+        [...statements[index].matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]))
+      );
+      const claimSourceIds = new Set(sectionEvidence[index].sourceIds);
+      if (claimSourceIds.size !== statementReferences.size ||
+          [...statementReferences].some((id) => !claimSourceIds.has(id))) {
+        return "EVIDENCE_SOURCE_IDS_MISMATCH";
+      }
     }
   }
   return null;
@@ -424,20 +427,18 @@ function validateClaimEvidenceAgainstSections(value, sections, sourceCount) {
 
   for (const sectionName of sectionNames) {
     const statements = splitCitedStatements(sections && sections[sectionName]);
-    for (const statement of statements) {
+    const sectionEvidence = value.filter((item) => item.section === sectionName);
+    if (sectionEvidence.length !== statements.length) return false;
+
+    for (let index = 0; index < statements.length; index += 1) {
       const statementReferences = new Set(
-        [...statement.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]))
+        [...statements[index].matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1]))
       );
-      const covered = value.some((item) => {
-        if (item.section !== sectionName) return false;
-        const claimSourceIds = new Set(item.sourceIds);
-        if (claimSourceIds.size !== statementReferences.size) return false;
-        for (const sourceId of statementReferences) {
-          if (!claimSourceIds.has(sourceId)) return false;
-        }
-        return true;
-      });
-      if (!covered) return false;
+      const claimSourceIds = new Set(sectionEvidence[index].sourceIds);
+      if (claimSourceIds.size !== statementReferences.size) return false;
+      for (const sourceId of statementReferences) {
+        if (!claimSourceIds.has(sourceId)) return false;
+      }
     }
   }
 
