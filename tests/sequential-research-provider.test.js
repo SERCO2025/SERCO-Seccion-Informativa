@@ -1036,6 +1036,27 @@ test("ignora mayúsculas y minúsculas al reconocer términos en todas las consu
 });
 
 
+test("acepta paráfrasis en el índice de evidencias sin exigir coincidencia literal con la respuesta", () => {
+  const raw = JSON.stringify({
+    internalReport: "La viga conduce las cargas hacia los apoyos del sistema estructural [1].",
+    visitorAnswer: "Una viga transmite las cargas que recibe a sus apoyos [1].",
+    expandedAnswer: "El elemento participa en la distribución de esfuerzos de la estructura [1].",
+    sourceRelevance: [
+      { sourceId: 1, classification: "direct", reason: "La fuente describe el comportamiento estructural de las vigas." }
+    ],
+    claimEvidence: [
+      { section: "internalReport", claim: "Transferencia de cargas desde la viga hacia los apoyos", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Función de transmisión de cargas a los apoyos", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "Distribución de esfuerzos dentro del sistema resistente", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+
+  const parsed = parseResearchOutputCore(raw, 1);
+  assert.equal(parsed.visitorAnswer, "Una viga transmite las cargas que recibe a sus apoyos [1].");
+  assert.equal(parsed.claimEvidenceMethod, "model_self_assessment_not_independent_verification");
+  assert.equal(parsed.claimEvidence[1].claim, "Función de transmisión de cargas a los apoyos");
+});
+
 test("exige una clasificación semántica completa para cada fuente", () => {
   const valid = {
     internalReport: "Informe editorial sin afirmaciones adicionales.",
