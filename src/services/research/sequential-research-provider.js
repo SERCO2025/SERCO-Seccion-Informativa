@@ -700,7 +700,7 @@ function createSequentialResearchProvider(options = {}) {
           canonicalUrl = parsedUrl.toString();
         } catch { /* La selección previa ya filtra URL no válidas. */ }
         const searchExcerpt = source.content.trim().slice(0, 1200);
-        const extractedContent = extractedByUrl.get(canonicalUrl) || "";
+        const extractedContent = extractedByUrl.get(canonicalUrl) || source.rawContent || "";
         return {
           id: index + 1,
           url: source.url,
@@ -711,7 +711,7 @@ function createSequentialResearchProvider(options = {}) {
           excerpt: searchExcerpt,
           extractedContent: extractedContent.slice(0, 12000),
           evidenceText: (extractedContent || searchExcerpt).slice(0, 12000),
-          evidenceOrigin: extractedContent ? "tavily_extract" : "tavily_search_excerpt",
+          evidenceOrigin: extractedByUrl.has(canonicalUrl) ? "tavily_extract" : source.rawContent ? "tavily_search_raw_content" : "tavily_search_excerpt",
           images: Array.isArray(source.images) ? source.images.slice(0, 12) : []
         };
       });
