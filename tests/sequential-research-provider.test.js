@@ -489,6 +489,28 @@ test("rechaza sourceIds que apuntan fuera del conjunto de fuentes", () => {
   );
 });
 
+test("reconstruye el índice cuando el modelo deja sourceIds vacío en afirmaciones citadas", () => {
+  const raw = JSON.stringify({
+    internalReport: "El informe documental recoge evidencia estructural [1].",
+    visitorAnswer: "El peralte de una viga corresponde a su dimensión vertical [1].",
+    expandedAnswer: "El peralte influye en la rigidez y la respuesta a flexión de la viga [1].",
+    sourceRelevance: [
+      { sourceId: 1, classification: "direct", reason: "La fuente aborda directamente el concepto estructural consultado." }
+    ],
+    claimEvidence: [
+      { section: "internalReport", claim: "El informe reúne evidencia estructural.", assessment: "supported", sourceIds: [] },
+      { section: "visitorAnswer", claim: "El peralte define una dimensión vertical.", assessment: "supported", sourceIds: [] },
+      { section: "expandedAnswer", claim: "El peralte incide en rigidez y flexión.", assessment: "supported", sourceIds: [] }
+    ]
+  });
+
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
+  assert.equal(parsed.claimEvidence.length, 3);
+  assert.ok(parsed.claimEvidence.every((item) => item.assessment === "uncertain"));
+  assert.ok(parsed.claimEvidence.every((item) => item.sourceIds.length === 1 && item.sourceIds[0] === 1));
+});
+
 test("reconstruye sourceIds desde las citas reales cuando el índice del modelo no coincide", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
