@@ -16,7 +16,7 @@ test("la interfaz bloquea la presentación pública cuando la clasificación de 
   const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   assert.match(source, /result\.fallbackReason==="source_relevance_invalid"/);
   assert.match(source, /invalidSourceRelevance\s*\?\(result\.message/);
-  assert.match(source, /if\(noRelevantSources\|\|invalidSourceRelevance\|\|sources\.children\.length===0\)hide\(sourcesHeading\)/);
+  assert.match(source, /if\(noRelevantSources\|\|invalidSourceRelevance\|\|synthesisUnavailable\|\|sources\.children\.length===0\)hide\(sourcesHeading\)/);
   assert.match(source, /La clasificación de pertinencia no fue válida\. No se mostraron fuentes ni respuesta/);
   assert.doesNotMatch(source, /invalidSourceRelevance[\s\S]{0,700}Se muestran las fuentes externas sin síntesis de IA/);
 });
