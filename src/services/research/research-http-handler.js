@@ -95,10 +95,14 @@ function createResearchHttpHandler(provider, options = {}) {
       try {
         reservation = await options.beforeResearch(req, query);
         if (reservation && reservation.allowed === false) {
+          const now = Date.now();
+          const nextQuotaWindow = (Math.floor(now / 3600000) + 1) * 3600000;
+          const retryAfterSeconds = Math.max(1, Math.ceil((nextQuotaWindow - now) / 1000));
+          res.setHeader("Retry-After", String(retryAfterSeconds));
           return send(res, 429, {
             error: {
               code: "PUBLIC_RATE_LIMITED",
-              message: "Se alcanzó el límite temporal de investigaciones. Inténtalo más tarde."
+              message: "Se alcanzó el límite temporal de investigaciones. La cuota se renueva al inicio de la siguiente hora; vuelve a intentarlo entonces."
             }
           });
         }
