@@ -496,11 +496,11 @@ test("reconstruye sourceIds desde las citas reales cuando el índice del modelo 
     expandedAnswer: "Explicación ampliada con referencia [1].",
     claimEvidence: [
       { section: "internalReport", claim: "Informe documental con referencia [1].", assessment: "supported", sourceIds: [1] },
-      { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente.", assessment: "uncertain", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente.", assessment: "uncertain", sourceIds: [2] },
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
-  const parsed = parseResearchOutput(raw, 1);
+  const parsed = parseResearchOutput(raw, 2);
   assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
   assert.equal(parsed.claimEvidence[1].claim, "Respuesta sustentada en la fuente [1].");
   assert.deepEqual(parsed.claimEvidence[1].sourceIds, [1]);
