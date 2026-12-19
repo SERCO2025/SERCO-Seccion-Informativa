@@ -466,26 +466,40 @@ async function requestJson(fetchImpl, url, headers, body, timeoutMs) {
     );
   }
 
-  // Clasificar primero el estado HTTP evita perder 429/401/403/402/5xx
-  // cuando el proveedor responde con un cuerpo vacío o que no es JSON.
+  // Clasificar el estado HTTP y conservar solo metadatos seguros del error remoto.
+  // No registrar el cuerpo completo: puede contener datos de solicitud o información sensible.
   if (!response.ok) {
+    let remoteError = null;
+    try {
+      const errorBody = await response.text();
+      const parsedError = JSON.parse(errorBody);
+      remoteError = parsedError && (parsedError.error || parsedError.errors?.[0] || parsedError);
+    } catch { /* El proveedor puede responder con cuerpo vacío o no JSON. */ }
+    const safeRemotePart = (value) => typeof value === "string" || typeof value === "number"
+      ? String(value).replace(/[^a-zA-Z0-9_.-]/g, "_").slice(0, 80)
+      : "";
+    const remoteType = safeRemotePart(remoteError && remoteError.type);
+    const remoteCode = safeRemotePart(remoteError && remoteError.code);
+    const remoteParam = safeRemotePart(remoteError && remoteError.param);
+    const remoteDetails = [remoteType && "TYPE_" + remoteType, remoteCode && "CODE_" + remoteCode, remoteParam && "PARAM_" + remoteParam].filter(Boolean);
+    const httpSubcode = "HTTP_" + response.status + (remoteDetails.length ? "_" + remoteDetails.join("_") : "");
     if (response.status === 429) {
-      throw new ResearchSynthesisError("El proveedor alcanzó su límite de solicitudes.", "PROVIDER_RATE_LIMITED");
+      throw new ResearchSynthesisError("El proveedor alcanzó su límite de solicitudes.", "PROVIDER_RATE_LIMITED", httpSubcode);
     }
     if (response.status === 401 || response.status === 403) {
-      throw new ResearchSynthesisError("El proveedor rechazó la credencial o el acceso.", "PROVIDER_ACCESS_DENIED");
+      throw new ResearchSynthesisError("El proveedor rechazó la credencial o el acceso.", "PROVIDER_ACCESS_DENIED", httpSubcode);
     }
     if (response.status === 402) {
-      throw new ResearchSynthesisError("El proveedor requiere habilitar facturación; no se intentó habilitarla.", "PROVIDER_BILLING_REQUIRED");
+      throw new ResearchSynthesisError("El proveedor requiere habilitar facturación; no se intentó habilitarla.", "PROVIDER_BILLING_REQUIRED", httpSubcode);
     }
     if (response.status >= 500) {
       throw new ResearchSynthesisError(
         "El proveedor no está disponible temporalmente.",
         "PROVIDER_UPSTREAM_ERROR",
-        "HTTP_" + response.status
+        httpSubcode
       );
     }
-    throw new ResearchSynthesisError("El proveedor rechazó la solicitud.", "PROVIDER_REQUEST_REJECTED");
+    throw new ResearchSynthesisError("El proveedor rechazó la solicitud.", "PROVIDER_REQUEST_REJECTED", httpSubcode);
   }
 
   let payload;
@@ -818,26 +832,3 @@ function createSequentialResearchProvider(options = {}) {
         sources,
         sourceCount: sources.length,
         searchQueries: [searchQuery],
-        searchUsage: searchResult.usage || null,
-        searchRequestId: searchResult.requestId || null,
-        searchSuggestionsHtml: null,
-        groundingSupports: [],
-        persistence: "sources_only_not_published",
-        fallbackReason: noRelevantSource ? "no_relevant_research_source" : "all_ai_providers_unavailable",
-        providerAttempts: attempts
-      };
-    }
-  };
-}
-
-module.exports = {
-  PROVIDER_ORDER,
-  DEFAULT_MODELS,
-  ResearchSynthesisError,
-  buildResearchPrompt,
-  diagnoseClaimEvidenceSchema,
-  parseResearchOutput,
-  validateClaimEvidenceAgainstSections,
-  createProviderAdapters,
-  createSequentialResearchProvider
-};
