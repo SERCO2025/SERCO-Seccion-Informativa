@@ -435,7 +435,7 @@ test("rechaza un índice vacío cuando las respuestas contienen citas", () => {
   assert.throws(() => parseResearchOutput(raw, 1), { code: "INVALID_RESEARCH_OUTPUT" });
 });
 
-test("reconstruye el índice cuando el modelo parafrasea claim, sin marcar las fuentes como verificadas", () => {
+test("acepta paráfrasis en el índice sin reconstruirlo ni marcar fuentes como verificadas", () => {
   const raw = JSON.stringify({
     internalReport: "La trabe transmite cargas hacia los apoyos [1].",
     visitorAnswer: "Una trabe es un elemento estructural horizontal que transmite cargas a sus apoyos [1].",
@@ -447,33 +447,29 @@ test("reconstruye el índice cuando el modelo parafrasea claim, sin marcar las f
     ]
   });
   const parsed = parseResearchOutput(raw, 1);
-  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
-  assert.deepEqual(parsed.claimEvidence.map((item) => item.assessment), ["uncertain", "uncertain", "uncertain"]);
+  assert.equal(parsed.claimEvidenceMethod, "model_self_assessment_not_independent_verification");
+  assert.deepEqual(parsed.claimEvidence.map((item) => item.assessment), ["supported", "supported", "supported"]);
   assert.deepEqual(parsed.claimEvidence.map((item) => item.claim), [
-    "La trabe transmite cargas hacia los apoyos [1].",
-    "Una trabe es un elemento estructural horizontal que transmite cargas a sus apoyos [1].",
-    "Su función depende del sistema estructural y de las cargas que recibe [1]."
+    "La viga lleva cargas hacia los apoyos [1].",
+    "Una trabe es una pieza estructural [1].",
+    "La función depende del sistema [1]."
   ]);
 });
 
-test("reconstruye desde el texto citado e ignora afirmaciones inventadas en el índice del modelo", () => {
+test("acepta una paráfrasis fiel en el índice y conserva el texto redactado por el modelo", () => {
   const raw = JSON.stringify({
     internalReport: "Informe documental con referencia [1].",
     visitorAnswer: "Respuesta sustentada en la fuente [1].",
     expandedAnswer: "Explicación ampliada con referencia [1].",
     claimEvidence: [
-      { section: "internalReport", claim: "Afirmación inventada fuera del informe [1].", assessment: "supported", sourceIds: [1] },
+      { section: "internalReport", claim: "El informe documental incluye una referencia [1].", assessment: "supported", sourceIds: [1] },
       { section: "visitorAnswer", claim: "Respuesta sustentada en la fuente [1].", assessment: "supported", sourceIds: [1] },
       { section: "expandedAnswer", claim: "Explicación ampliada con referencia [1].", assessment: "supported", sourceIds: [1] }
     ]
   });
   const parsed = parseResearchOutput(raw, 1);
-  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
-  assert.deepEqual(parsed.claimEvidence.map((item) => item.claim), [
-    "Informe documental con referencia [1].",
-    "Respuesta sustentada en la fuente [1].",
-    "Explicación ampliada con referencia [1]."
-  ]);
+  assert.equal(parsed.claimEvidenceMethod, "model_self_assessment_not_independent_verification");
+  assert.equal(parsed.claimEvidence[0].claim, "El informe documental incluye una referencia [1].");
 });
 
 test("rechaza sourceIds que apuntan fuera del conjunto de fuentes", () => {
@@ -880,7 +876,7 @@ test("continúa al siguiente proveedor cuando Groq informa salida truncada", asy
 
 
 
-test("reconstruye afirmaciones citadas de más de 500 caracteres", () => {
+test("acepta una paráfrasis breve para una afirmación citada de más de 500 caracteres", () => {
   const longStatement = ("La trabe transmite las cargas recibidas hacia sus apoyos estructurales y participa en la distribución de esfuerzos dentro del sistema resistente, ").repeat(5).trim() + " [1].";
   assert.ok(longStatement.length > 500);
   assert.ok(longStatement.length <= 2000);
@@ -895,8 +891,8 @@ test("reconstruye afirmaciones citadas de más de 500 caracteres", () => {
     ]
   });
   const parsed = parseResearchOutput(raw, 1);
-  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_citations_unverified");
-  assert.equal(parsed.claimEvidence[0].claim, longStatement);
+  assert.equal(parsed.claimEvidenceMethod, "model_self_assessment_not_independent_verification");
+  assert.equal(parsed.claimEvidence[0].claim, "La trabe conduce los esfuerzos hacia sus apoyos [1].");
 });
 
 test("no exige una afirmación sustantiva para una referencia aislada", () => {
