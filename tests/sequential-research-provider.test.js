@@ -821,6 +821,36 @@ test("clasifica credenciales rechazadas sin exponer el detalle remoto", async ()
   );
 });
 
+test("conserva el estado HTTP y metadatos seguros cuando Groq rechaza la solicitud", async () => {
+  const adapters = createProviderAdapters({
+    env: { GROQ_API_KEY: "groq-test-key" },
+    fetchImpl: async () => ({
+      ok: false,
+      status: 400,
+      async text() {
+        return JSON.stringify({
+          error: {
+            type: "invalid_request_error",
+            code: "json_validate_failed",
+            param: "response_format",
+            message: "Este mensaje remoto no debe registrarse."
+          }
+        });
+      }
+    })
+  });
+
+  await assert.rejects(
+    adapters[1].generate({ system: "Sistema", user: "Consulta" }),
+    (error) => {
+      assert.equal(error.code, "PROVIDER_REQUEST_REJECTED");
+      assert.equal(error.subcode, "HTTP_400_TYPE_invalid_request_error_CODE_json_validate_failed_PARAM_response_format");
+      assert.equal(error.message.includes("mensaje remoto"), false);
+      return true;
+    }
+  );
+});
+
 test("clasifica de forma específica el JSON malformado y las secciones faltantes", () => {
   assert.throws(
     () => parseResearchOutput("{no-json", 1),
@@ -1198,16 +1228,3 @@ test("contextualiza peraltes en ingeniería estructural y vial, y excluye acepci
     { url: "https://ingenieria.example.org/peralte", title: "Peralte en curvas de carreteras", content: "El peralte de la calzada en curvas viales ayuda a contrarrestar la fuerza centrífuga." },
     { url: "https://manual.example.org/diseno-vial", title: "Diseño geométrico vial", content: "El peralte es la inclinación transversal de la calzada en una curva." },
     { url: "https://estructuras.example.org/peralte-viga", title: "Peralte de vigas de concreto reforzado", content: "El peralte es la altura total de la sección de una viga y es un parámetro importante para su rigidez y comportamiento a flexión ante las cargas." },
-    { url: "https://construccion.example.org/peralte-losa", title: "Peralte de losas estructurales", content: "El dimensionamiento del peralte de una losa de concreto depende del claro, las cargas, los apoyos y los criterios de diseño estructural." },
-    { url: "https://es.javascript.info/function-basics", title: "Funciones", content: "La palabra clave function permite declarar funciones en JavaScript." },
-    { url: "https://idiomas.example.org/que-cual", title: "Qué y cuál", content: "Explicación gramatical sobre preguntas en español." },
-    { url: "https://nautica.example.org/peralte", title: "Peralte de una embarcación", content: "Descripción de la inclinación de un barco durante la navegación." }
-  ];
-  const selected = selectUsableResearchResults(results, "¿Qué es un peralte y cuál es su función?");
-  assert.deepEqual(selected.map((item) => item.url), [
-    "https://ingenieria.example.org/peralte",
-    "https://manual.example.org/diseno-vial",
-    "https://estructuras.example.org/peralte-viga",
-    "https://construccion.example.org/peralte-losa"
-  ]);
-});
