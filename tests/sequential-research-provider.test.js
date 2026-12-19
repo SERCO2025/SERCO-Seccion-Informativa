@@ -149,6 +149,39 @@ test("mantiene el extracto de búsqueda cuando Tavily Extract falla", async () =
   assert.equal(result.status, "completed");
 });
 
+test("usa el contenido bruto de Tavily Search cuando Extract está desactivado", async () => {
+  let sourcesSeen;
+  const provider = createSequentialResearchProvider({
+    searchProvider: {
+      async search() {
+        return {
+          provider: "tavily",
+          results: [{
+            url: "https://example.org/source",
+            title: "Fuente técnica",
+            content: "Fragmento breve de búsqueda.",
+            rawContent: "Contenido íntegro recuperado en la búsqueda de Tavily."
+          }],
+          usage: { credits: 1 }
+        };
+      }
+    },
+    providers: [
+      adapter("gemini", async (prompt, query, sources) => {
+        sourcesSeen = sources;
+        return { raw: rawResult };
+      })
+    ]
+  });
+
+  const result = await provider.research({ query: "Investigación técnica" });
+  assert.equal(sourcesSeen[0].excerpt, "Fragmento breve de búsqueda.");
+  assert.equal(sourcesSeen[0].extractedContent, "Contenido íntegro recuperado en la búsqueda de Tavily.");
+  assert.equal(sourcesSeen[0].evidenceText, "Contenido íntegro recuperado en la búsqueda de Tavily.");
+  assert.equal(sourcesSeen[0].evidenceOrigin, "tavily_search_raw_content");
+  assert.match(result.visitorAnswer, /Respuesta sustentada/);
+});
+
 test("pasa de Gemini a Groq y reutiliza la única búsqueda Tavily", async () => {
   const searchCalls = { count: 0 };
   const calls = [];
