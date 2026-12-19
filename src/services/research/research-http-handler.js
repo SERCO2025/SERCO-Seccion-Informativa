@@ -135,7 +135,10 @@ function createResearchHttpHandler(provider, options = {}) {
         }
       }
       const researchSources = Array.isArray(result.sources) ? result.sources : [];
-      const shouldValidateSourceRelevance = result.status === "completed" || researchSources.length > 0;
+      const synthesisUnavailable = result.status === "sources_only" &&
+        result.fallbackReason === "all_ai_providers_unavailable" &&
+        !Array.isArray(result.sourceRelevance);
+      const shouldValidateSourceRelevance = result.status === "completed" || (researchSources.length > 0 && !synthesisUnavailable);
       const sourceRelevanceValidationCode = shouldValidateSourceRelevance
         ? diagnosePublicSourceRelevance(researchSources, result.sourceRelevance)
         : null;
@@ -184,6 +187,10 @@ function createResearchHttpHandler(provider, options = {}) {
           fallbackReason: "no_relevant_research_source",
           message: "La búsqueda no encontró fuentes directamente pertinentes. Los resultados descartados se conservaron únicamente en el expediente privado para revisión editorial; no se muestran como referencias al visitante."
         } : {}),
+        ...(synthesisUnavailable ? {
+          fallbackReason: "all_ai_providers_unavailable",
+          message: "La búsqueda recuperó fuentes, pero los servicios de IA no pudieron completar la síntesis ni la clasificación de pertinencia. No se muestran fuentes ni respuesta; el expediente quedó reservado para revisión editorial."
+        } : {}),
         ...(publicStatus === "verification_failed" && !invalidSourceRelevance ? {
           message: result.verification && [
             "VERIFIER_ALL_PROVIDERS_FAILED",
@@ -194,7 +201,7 @@ function createResearchHttpHandler(provider, options = {}) {
             ? "La respuesta se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión."
             : "La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión."
         } : {}),
-        sources: invalidSourceRelevance || noRelevantSources ? [] : publicSources.map((source) => ({
+        sources: invalidSourceRelevance || noRelevantSources || synthesisUnavailable ? [] : publicSources.map((source) => ({
           id: source.id,
           url: source.url,
           title: source.title,
