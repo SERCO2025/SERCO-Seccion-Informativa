@@ -300,9 +300,9 @@ function parseResearchOutput(raw, sourceCount) {
     sections.expandedAnswer = expandedAnswer;
   }
 
-  // Si el modelo parafrasea el campo claim y rompe la coincidencia literal,
-  // reconstruir el índice desde las oraciones realmente citadas. No se
-  // considera que las fuentes hayan sido verificadas: assessment queda uncertain.
+  // Si el índice de evidencias no corresponde con las citas de cada oración,
+  // reconstruirlo desde las referencias reales. La reconstrucción no verifica
+  // la pertinencia de las fuentes: assessment queda uncertain.
   let reconstructionDiagnostics = null;
   if (recoverableEvidenceFailures.has(evidenceFailure) &&
       splitCitedStatements(visitorAnswer).length > 0 &&
