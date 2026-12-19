@@ -356,7 +356,7 @@ test("reserva cuota después de validar la consulta", async () => {
   assert.equal(researched, 1);
 });
 
-test("no inicia investigación cuando la reserva alcanza el límite público", async () => {
+test("no inicia investigación cuando la reserva alcanza el límite público e informa cuándo reintentar", async () => {
   let researched = 0;
   const handler = createResearchHttpHandler({
     async research() { researched += 1; return {}; }
@@ -367,6 +367,9 @@ test("no inicia investigación cuando la reserva alcanza el límite público", a
   await handler({ method: "POST", headers: {}, body: { query: "Consulta válida" } }, res);
   assert.equal(res.statusCode, 429);
   assert.equal(res.payload.error.code, "PUBLIC_RATE_LIMITED");
+  assert.match(res.payload.error.message, /siguiente hora/);
+  assert.ok(Number(res.headers["Retry-After"]) >= 1);
+  assert.ok(Number(res.headers["Retry-After"]) <= 3600);
   assert.equal(researched, 0);
 });
 
