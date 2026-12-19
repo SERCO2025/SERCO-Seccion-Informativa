@@ -135,7 +135,7 @@ function createTavilySearchProvider(options = {}) {
             topic: "general",
             max_results: maxResults,
             include_answer: false,
-            include_raw_content: false,
+            include_raw_content: true,
             include_images: includeImages,
             include_image_descriptions: includeImages,
             include_usage: true
