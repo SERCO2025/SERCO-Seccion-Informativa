@@ -10,7 +10,9 @@ const { getCitationOrder } = require("../src/services/research/citation-order");
 const { discoverPublisherMediaCandidates } = require("../src/services/publisher/media-candidate-discovery");
 
 const tavilySearchProvider = createTavilySearchProvider();
-const researchAdapters = createProviderAdapters({ geminiTimeoutMs: 8000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 8000 });
+// Se amplía la ventana de síntesis para expedientes con contenido bruto de Tavily.
+// El límite global de Vercel y el presupuesto restante de verificación siguen vigentes.
+const researchAdapters = createProviderAdapters({ geminiTimeoutMs: 12000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 12000 });
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
 // Acorta el primer intento de síntesis para reservar más tiempo a la verificación independiente.
 // Cloudflare se prueba primero como verificador; Gemini conserva el segundo intento independiente.
