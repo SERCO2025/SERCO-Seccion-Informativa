@@ -37,7 +37,7 @@ test("realiza búsqueda Tavily básica de un crédito y devuelve fuentes", async
         async json() {
           return {
             results: [
-              { title: "Norma oficial", url: "https://example.org/norma", content: "Fragmento de la norma", score: 0.91, published_date: "2026-01-01", images: [{ url: "https://cdn.example.org/norma-diagram.jpg", description: "Diagrama de la norma" }] }
+              { title: "Norma oficial", url: "https://example.org/norma", content: "Fragmento de la norma", raw_content: "Contenido íntegro de la norma.", score: 0.91, published_date: "2026-01-01", images: [{ url: "https://cdn.example.org/norma-diagram.jpg", description: "Diagrama de la norma" }] }
             ],
             usage: { credits: 1 },
             request_id: "request-123"
@@ -52,13 +52,14 @@ test("realiza búsqueda Tavily básica de un crédito y devuelve fuentes", async
   assert.equal(request.body.search_depth, "basic");
   assert.equal(request.body.max_results, 8);
   assert.equal(request.body.include_answer, false);
-  assert.equal(request.body.include_raw_content, false);
+  assert.equal(request.body.include_raw_content, true);
   assert.equal(request.body.include_images, true);
   assert.equal(request.body.include_image_descriptions, true);
   assert.equal(result.provider, "tavily");
   assert.equal(result.results.length, 1);
   assert.equal(result.results[0].images.length, 1);
   assert.equal(result.results[0].images[0].alt, "Diagrama de la norma");
+  assert.equal(result.results[0].rawContent, "Contenido íntegro de la norma.");
   assert.equal(result.usage.credits, 1);
   assert.equal(result.requestId, "request-123");
 });
