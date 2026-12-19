@@ -286,6 +286,7 @@ function parseResearchOutput(raw, sourceCount) {
   const recoverableEvidenceFailures = new Set([
     "EVIDENCE_CLAIM_NOT_FOUND",
     "EVIDENCE_SOURCE_IDS_MISMATCH",
+    "INVALID_EVIDENCE_SCHEMA_MISSING_SOURCE_ID",
     "UNCOVERED_CITED_STATEMENT",
     "UNCITED_VISITOR_STATEMENT",
     "UNCITED_EXPANDED_STATEMENT"
