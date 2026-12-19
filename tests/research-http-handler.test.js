@@ -136,6 +136,31 @@ test("informa cuando ninguna fuente es pertinente y conserva su clasificación e
   assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
 });
 
+test("distingue la falta de síntesis por indisponibilidad de IA de una clasificación inválida", async () => {
+  const handler = createResearchHttpHandler({
+    async research(input) {
+      return {
+        status: "sources_only",
+        fallbackReason: "all_ai_providers_unavailable",
+        query: input.query,
+        sourceRelevance: null,
+        sources: [{ id: 1, url: "https://example.org/source", title: "Fuente recuperada", excerpt: "Extracto conservado." }],
+        sourceCount: 1,
+        persistence: "saved_partial_for_review"
+      };
+    }
+  });
+  const res = responseRecorder();
+  await handler({ method: "POST", headers: {}, body: { query: "Consulta técnica" } }, res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.payload.status, "sources_only");
+  assert.equal(res.payload.fallbackReason, "all_ai_providers_unavailable");
+  assert.match(res.payload.message, /no pudieron completar la síntesis ni la clasificación/i);
+  assert.deepEqual(res.payload.sources, []);
+  assert.equal(Object.hasOwn(res.payload, "visitorAnswer"), false);
+  assert.equal(Object.hasOwn(res.payload, "expandedAnswer"), false);
+});
+
 test("bloquea respuestas y referencias si falta una clasificación de pertinencia íntegra", async () => {
   const scenarios = [
     { name: "clasificación ausente", configure(result) { delete result.sourceRelevance; } },
