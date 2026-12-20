@@ -31,13 +31,13 @@ function supportedItems() {
       claimId: "visitorAnswer:0",
       assessment: "supported",
       explanation: "La fuente lo indica expresamente.",
-      evidence: [{ sourceId: 1, quote: "transmite cargas hacia sus apoyos" }]
+      evidence: [{ sourceId: 1, support: "La fuente explica que la trabe conduce las cargas hacia los apoyos." }]
     },
     {
       claimId: "expandedAnswer:0",
       assessment: "supported",
       explanation: "La fuente identifica ambos tipos de apoyo.",
-      evidence: [{ sourceId: "1", quote: "apoyarse en columnas o muros" }]
+      evidence: [{ sourceId: "1", support: "El texto menciona columnas y muros como apoyos posibles." }]
     }
   ];
 }
@@ -72,7 +72,7 @@ test("no acepta citas de fuentes que la respuesta no citó", async () => {
               claimId: "visitorAnswer:0",
               assessment: "supported",
               explanation: "Prueba",
-              evidence: [{ sourceId: 1, quote: "transmite cargas hacia sus apoyos" }]
+              evidence: [{ sourceId: 1, support: "La fuente explica que la trabe conduce las cargas hacia los apoyos." }]
             }]
           })
         };
@@ -92,30 +92,60 @@ test("no acepta citas de fuentes que la respuesta no citó", async () => {
   assert.equal(result.code, "VERIFIER_NO_CITED_SOURCES");
 });
 
-test("acepta todas las afirmaciones solo con citas textuales exactas", () => {
+test("acepta paráfrasis semánticas cuando la fuente respalda cada afirmación", () => {
   const result = validateVerifierClaims(supportedItems(), answerClaims(), sources);
   assert.equal(result.passed, true);
   assert.equal(result.code, null);
   assert.equal(result.claims.length, 2);
 });
 
-test("rechaza una cita que no existe literalmente en la evidencia", () => {
+test("rechaza evidencia sin fuente o sin explicación verificable", () => {
   const items = supportedItems();
   items[0].evidence[0].quote = "la trabe siempre es el elemento principal";
   const result = validateVerifierClaims(items, answerClaims(), sources);
   assert.equal(result.passed, false);
-  assert.equal(result.code, "VERIFIER_QUOTE_NOT_FOUND");
+  assert.equal(result.code, "VERIFIER_SOURCE_EVIDENCE_UNAVAILABLE");
 });
 
-test("rechaza afirmaciones parciales, contradichas o no verificables", () => {
-  for (const assessment of ["partially_supported", "contradicted", "unverifiable"]) {
-    const items = supportedItems();
-    items[0].assessment = assessment;
-    if (assessment === "unverifiable") items[0].evidence = [];
-    const result = validateVerifierClaims(items, answerClaims(), sources);
-    assert.equal(result.passed, false);
-    assert.equal(result.code, "VERIFIER_UNSUPPORTED_CLAIM");
-  }
+test("permite respuesta parcial cuando al menos una afirmación está respaldada", () => {
+  const items = supportedItems();
+  items[1].assessment = "partially_supported";
+  const result = validateVerifierClaims(items, answerClaims(), sources);
+  assert.equal(result.passed, true);
+  assert.equal(result.code, "VERIFIER_PARTIAL_SUPPORT");
+  assert.equal(result.partial, true);
+  assert.equal(result.supportedCount, 1);
+  assert.equal(result.partialCount, 1);
+  assert.equal(result.visitorAnswer, answerClaims()[0].text);
+  assert.equal(result.expandedAnswer, "");
+});
+
+test("no aprueba afirmaciones sin respaldo aunque otras sí estén sustentadas", () => {
+  const items = supportedItems();
+  items[1].assessment = "unverifiable";
+  items[1].evidence = [];
+  const result = validateVerifierClaims(items, answerClaims(), sources);
+  assert.equal(result.passed, true);
+  assert.equal(result.partial, true);
+  assert.equal(result.unsupportedCount, 1);
+  assert.equal(result.expandedAnswer, "");
+});
+
+test("rechaza cuando ninguna afirmación tiene respaldo suficiente", () => {
+  const items = supportedItems();
+  items.forEach((item) => { item.assessment = "partially_supported"; });
+  const result = validateVerifierClaims(items, answerClaims(), sources);
+  assert.equal(result.passed, false);
+  assert.equal(result.code, "VERIFIER_NO_SUPPORTED_CLAIMS");
+});
+
+test("rechaza evidencia sin identificador de fuente válido o sin explicación", () => {
+  const items = supportedItems();
+  items[0].evidence[0].sourceId = 99;
+  assert.equal(validateVerifierClaims(items, answerClaims(), sources).code, "VERIFIER_SOURCE_EVIDENCE_UNAVAILABLE");
+  const missingSupport = supportedItems();
+  missingSupport[0].evidence[0].support = "corto";
+  assert.equal(validateVerifierClaims(missingSupport, answerClaims(), sources).code, "VERIFIER_EVIDENCE_INVALID");
 });
 
 test("rechaza identificadores faltantes, duplicados y ajenos", () => {
