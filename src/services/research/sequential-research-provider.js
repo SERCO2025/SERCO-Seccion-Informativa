@@ -427,8 +427,7 @@ function validateClaimEvidenceAgainstSections(value, sections, sourceCount) {
   }
 
   for (const sectionName of sectionNames) {
-    const statements = splitCitedStatements(sections && sections[sectionName]);
-    const sectionEvidence = value.filter((item) => item.section === sectionName);
+    const statements = splitCitedStatements(sections && sections[sectionName]);    const sectionEvidence = value.filter((item) => item.section === sectionName);
     if (sectionEvidence.length !== statements.length) return false;
 
     for (let index = 0; index < statements.length; index += 1) {
@@ -832,3 +831,26 @@ function createSequentialResearchProvider(options = {}) {
         sources,
         sourceCount: sources.length,
         searchQueries: [searchQuery],
+        searchUsage: searchResult.usage || null,
+        searchRequestId: searchResult.requestId || null,
+        searchSuggestionsHtml: null,
+        groundingSupports: [],
+        persistence: "sources_only_not_published",
+        fallbackReason: noRelevantSource ? "no_relevant_research_source" : "all_ai_providers_unavailable",
+        providerAttempts: attempts
+      };
+    }
+  };
+}
+
+module.exports = {
+  PROVIDER_ORDER,
+  DEFAULT_MODELS,
+  ResearchSynthesisError,
+  buildResearchPrompt,
+  diagnoseClaimEvidenceSchema,
+  parseResearchOutput,
+  validateClaimEvidenceAgainstSections,
+  createProviderAdapters,
+  createSequentialResearchProvider
+};
