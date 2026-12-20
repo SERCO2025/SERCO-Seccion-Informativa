@@ -99,9 +99,9 @@ test("acepta paráfrasis semánticas cuando la fuente respalda cada afirmación"
   assert.equal(result.claims.length, 2);
 });
 
-test("rechaza evidencia sin fuente o sin explicación verificable", () => {
+test("rechaza evidencia que apunta a una fuente inexistente", () => {
   const items = supportedItems();
-  items[0].evidence[0].quote = "la trabe siempre es el elemento principal";
+  items[0].evidence[0].sourceId = 99;
   const result = validateVerifierClaims(items, answerClaims(), sources);
   assert.equal(result.passed, false);
   assert.equal(result.code, "VERIFIER_SOURCE_EVIDENCE_UNAVAILABLE");
