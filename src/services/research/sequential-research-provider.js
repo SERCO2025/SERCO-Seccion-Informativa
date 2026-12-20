@@ -35,17 +35,36 @@ class ResearchSynthesisError extends Error {
   }
 }
 
+const MAX_PROMPT_EVIDENCE_CHARS = 18000;
+const MAX_SOURCE_EVIDENCE_CHARS = 2600;
+
 function buildResearchPrompt(query, sources) {
-  const evidence = sources.map((source) => [
-    "[FUENTE " + source.id + "]",
-    "Título: " + source.title,
-    "URL: " + source.url,
-    source.publishedDate ? "Fecha: " + source.publishedDate : "",
-    "Clasificación preliminar del dominio: " + (source.sourceQuality && source.sourceQuality.label || "Fuente general; autoridad no verificada") + " (no equivale a verificación de calidad).",
-    "Puntuación Tavily (solo señal auxiliar): " + (source.score === null ? "no disponible" : source.score),
-    "Extracto de búsqueda: " + source.excerpt,
-    source.extractedContent ? "Contenido extraído de la página: " + source.extractedContent : "Contenido completo de la página no disponible; utiliza únicamente el extracto de búsqueda."
-  ].filter(Boolean).join("\n")).join("\n\n");
+  // Tavily conserva el contenido completo para el expediente editorial; al modelo
+  // se le envía una muestra acotada para evitar límites de tokens de los proveedores.
+  const sourceBudget = Math.min(
+    MAX_SOURCE_EVIDENCE_CHARS,
+    Math.floor(MAX_PROMPT_EVIDENCE_CHARS / Math.max(sources.length, 1))
+  );
+  const excerptBudget = Math.min(900, sourceBudget);
+  const contentBudget = Math.max(0, sourceBudget - excerptBudget);
+  const evidence = sources.map((source) => {
+    const excerpt = String(source.excerpt || "").slice(0, excerptBudget);
+    const fullContent = String(source.extractedContent || "");
+    const content = fullContent.slice(0, contentBudget);
+    const contentWasTruncated = fullContent.length > content.length;
+    return [
+      "[FUENTE " + source.id + "]",
+      "Título: " + source.title,
+      "URL: " + source.url,
+      source.publishedDate ? "Fecha: " + source.publishedDate : "",
+      "Clasificación preliminar del dominio: " + (source.sourceQuality && source.sourceQuality.label || "Fuente general; autoridad no verificada") + " (no equivale a verificación de calidad).",
+      "Puntuación Tavily (solo señal auxiliar): " + (source.score === null ? "no disponible" : source.score),
+      "Extracto de búsqueda: " + excerpt,
+      content
+        ? "Contenido extraído de la página: " + content + (contentWasTruncated ? " [contenido recortado para limitar el contexto enviado al modelo]" : "")
+        : "Contenido completo de la página no disponible; utiliza únicamente el extracto de búsqueda."
+    ].filter(Boolean).join("\n");
+  }).join("\n\n");
 
   let system = [
     "Eres el investigador documental y asistente de respuesta pública de SERCO.",
