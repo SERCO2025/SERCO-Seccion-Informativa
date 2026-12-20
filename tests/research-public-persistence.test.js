@@ -59,7 +59,7 @@ test("guarda las tres piezas, las evidencias y las fuentes de una síntesis comp
     } },
     {
       now: () => new Date("2026-11-25T12:00:00.000Z"),
-      verifier: { async verify() { return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_model_and_exact_quote_check", claims: [] }; } }
+      verifier: { async verify() { return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_semantic_evidence_check", claims: [] }; } }
     }
   );
 
@@ -117,7 +117,7 @@ test("excluye fuentes irrelevantes de las referencias públicas y las conserva e
       return { saved: { article_id: "article-relevance", public_id: "public-relevance", version_number: 1 }, chunk_count: 1 };
     } },
     { verifier: { async verify() {
-      return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_model_and_exact_quote_check", claims: [] };
+      return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_semantic_evidence_check", claims: [] };
     } } }
   );
 
@@ -183,7 +183,7 @@ test("bloquea recuperación y multimedia si la clasificación de fuentes falta o
         return { saved: { article_id: "article-relevance-invalid", public_id: "public-relevance-invalid", version_number: 1 }, chunk_count: 1 };
       } },
       { verifier: { async verify() {
-        return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_model_and_exact_quote_check", claims: [] };
+        return { passed: true, provider: "groq", model: "groq-verifier-test", method: "independent_semantic_evidence_check", claims: [] };
       } } }
     );
 
@@ -223,6 +223,50 @@ test("explica que la evidencia fue irrelevante y no que falló la síntesis", ()
     providerAttempts: [{ provider: "gemini", code: "NO_RELEVANT_RESEARCH_SOURCE" }]
   });
   assert.match(report, /ninguna resultó directamente pertinente/);
+});
+
+test("publica solo las afirmaciones respaldadas y conserva la síntesis íntegra en el expediente privado", async () => {
+  let document;
+  const original = completedResult();
+  const provider = createPersistingResearchProvider(
+    { async research() { return original; } },
+    { async save(input) {
+      document = input.document;
+      return { saved: { article_id: "article-partial", public_id: "public-partial", version_number: 1 }, chunk_count: 1 };
+    } },
+    {
+      verifier: { async verify() {
+        return {
+          passed: true,
+          partial: true,
+          code: "VERIFIER_PARTIAL_SUPPORT",
+          provider: "groq",
+          model: "groq-verifier-test",
+          method: "independent_semantic_evidence_check",
+          supportedCount: 1,
+          partialCount: 1,
+          unsupportedCount: 1,
+          visitorAnswer: "Una trabe es un elemento estructural que transmite cargas hacia sus apoyos [1].",
+          expandedAnswer: ""
+        };
+      } }
+    }
+  );
+
+  const result = await provider.research({ query: original.query });
+
+  assert.equal(result.status, "completed");
+  assert.equal(result.verification.partial, true);
+  assert.equal(result.visitorAnswer, "Una trabe es un elemento estructural que transmite cargas hacia sus apoyos [1].");
+  assert.equal(result.expandedAnswer, "");
+  assert.equal(document.ai_retrieval_enabled, true);
+  assert.equal(document.visitorAnswer, result.visitorAnswer);
+  assert.equal(document.expandedAnswer, "");
+  assert.match(document.content_html, /Nota de verificación/);
+  assert.match(document.content_html, /únicamente las afirmaciones con respaldo suficiente/);
+  assert.equal(document._research_private.visitor_answer, original.visitorAnswer);
+  assert.equal(document._research_private.expanded_answer, original.expandedAnswer);
+  assert.equal(document._research_private.verification.partial, true);
 });
 
 test("una síntesis sin verificación independiente se conserva solo en el expediente privado", async () => {
@@ -269,7 +313,7 @@ test("rechaza una verificación que declara el mismo proveedor que redactó la r
         passed: true,
         provider: "gemini",
         model: "gemini-test",
-        method: "independent_model_and_exact_quote_check",
+        method: "independent_semantic_evidence_check",
         claims: []
       };
     } } }
@@ -373,7 +417,7 @@ test("registra el resultado y los intentos del verificador sin exponer afirmacio
               code: "VERIFIER_ALL_PROVIDERS_FAILED",
               provider: null,
               model: null,
-              method: "independent_model_and_exact_quote_check",
+              method: "independent_semantic_evidence_check",
               attempts: [
                 { provider: "gemini", model: "gemini-test", code: "PROVIDER_TIMEOUT" },
                 { provider: "cloudflare-workers-ai", model: "cf-test", code: "PROVIDER_UPSTREAM_ERROR" }
@@ -434,7 +478,7 @@ test("registra el error de persistencia con secretos y URL redactados", async ()
               code: "VERIFIER_UNSUPPORTED_CLAIM",
               provider: "groq",
               model: "groq-verifier-test",
-              method: "independent_model_and_exact_quote_check",
+              method: "independent_semantic_evidence_check",
               claims: []
             };
           }
