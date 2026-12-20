@@ -5,6 +5,13 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
+test("la interfaz precarga la pregunta desde el parámetro URL pregunta sin ejecutarla automáticamente", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  assert.match(source, /new URLSearchParams\(window\.location\.search\)\.get\("pregunta"\)/);
+  assert.match(source, /normalizedInitialQuestion\.length>=3\)input\.value=normalizedInitialQuestion/);
+  assert.doesNotMatch(source, /initialQuestion[\s\S]{0,300}form\.requestSubmit\(/);
+});
+
 test("la interfaz informa que los resultados sources_only se guardan como expediente privado cuando la persistencia fue exitosa", () => {
   const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   assert.match(source, /result\.persistence==="saved_partial_for_review"/);
