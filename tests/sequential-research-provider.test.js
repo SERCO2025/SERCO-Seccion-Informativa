@@ -1215,3 +1215,24 @@ test("detiene la síntesis cuando ninguna fuente es directamente pertinente", ()
   });
   assert.throws(() => parseResearchOutputCore(raw, 1), { code: "NO_RELEVANT_RESEARCH_SOURCE", subcode: "NO_DIRECTLY_RELEVANT_SOURCE" });
 });
+
+
+test("limita el contenido enviado a los modelos sin alterar las fuentes completas del expediente", () => {
+  const sources = Array.from({ length: 8 }, (_, index) => ({
+    id: index + 1,
+    title: "Fuente técnica " + (index + 1),
+    url: "https://example.org/source-" + (index + 1),
+    publishedDate: null,
+    sourceQuality: null,
+    score: 0.9,
+    excerpt: "Extracto técnico pertinente. ".repeat(100),
+    extractedContent: "Contenido técnico completo. ".repeat(500) + "MARCADOR_FINAL_NO_ENVIAR"
+  }));
+  const originalContentLength = sources[0].extractedContent.length;
+  const prompt = buildResearchPrompt("¿Qué es el peralte de una viga?", sources);
+  assert.ok(prompt.user.length < 24000);
+  assert.match(prompt.user, /contenido recortado para limitar el contexto enviado al modelo/);
+  assert.doesNotMatch(prompt.user, /MARCADOR_FINAL_NO_ENVIAR/);
+  assert.equal(sources[0].extractedContent.length, originalContentLength);
+  assert.equal(sources.length, 8);
+});
