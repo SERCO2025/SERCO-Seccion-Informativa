@@ -267,7 +267,7 @@ function retainDirectCitedResearchStatements(value, directSourceIds) {
         if (directSourceIds.has(sourceId)) return citation;
         removedCitationCount += 1;
         return "";
-      }).replace(/\s{2,}/g, " ").trim();
+      }).replace(/\s{2,}/g, " ").replace(/\s+(?:y|e|o|u|pero|aunque|ni)\s+([.!?])/gi, "$1").trim();
       if (/\[\d+\]/.test(filtered)) retainedStatements.push(filtered);
       else removedStatementCount += 1;
     }
