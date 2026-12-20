@@ -65,6 +65,11 @@ const consent=el("consentPanel"),consentText=el("consentText"),yes=el("researchY
 const research=el("researchPanel"),report=el("researchReport"),expandedAnswer=el("expandedAnswer"),expandedAnswerPanel=el("expandedAnswerPanel"),expandedAnswerToggle=el("expandedAnswerToggle"),sources=el("researchSources"),status=el("status");
 const researchMeta=el("researchMeta");
 let pendingQuery="",researchAllowed=false,researchProviderLimited=false;
+const initialQuestion=new URLSearchParams(window.location.search).get("pregunta");
+if(typeof initialQuestion==="string"){
+ const normalizedInitialQuestion=initialQuestion.trim().slice(0,2000);
+ if(normalizedInitialQuestion.length>=3)input.value=normalizedInitialQuestion;
+}
 try{researchProviderLimited=sessionStorage.getItem("sercoResearchProviderLimited")==="1"}catch{}
 function show(node){node.classList.remove("hidden")}
 function hide(node){node.classList.add("hidden")}
