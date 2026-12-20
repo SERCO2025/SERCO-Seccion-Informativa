@@ -295,7 +295,7 @@ function parseResearchOutput(raw, sourceCount) {
     throw new ResearchSynthesisError("El proveedor no devolvió un objeto JSON.", "INVALID_RESEARCH_OUTPUT", "JSON_ROOT_NOT_OBJECT");
   }
 
-  const internalReport = typeof parsed.internalReport === "string" ? parsed.internalReport.trim() : "";
+  let internalReport = typeof parsed.internalReport === "string" ? parsed.internalReport.trim() : "";
   let visitorAnswer = typeof parsed.visitorAnswer === "string" ? parsed.visitorAnswer.trim() : "";
   let expandedAnswer = typeof parsed.expandedAnswer === "string" ? parsed.expandedAnswer.trim() : "";
   const claimEvidence = parsed.claimEvidence;
@@ -341,6 +341,7 @@ function parseResearchOutput(raw, sourceCount) {
       visitorAnswer: filteredSections.visitorAnswer.value,
       expandedAnswer: filteredSections.expandedAnswer.value
     };
+    internalReport = sections.internalReport;
     visitorAnswer = sections.visitorAnswer;
     expandedAnswer = sections.expandedAnswer;
     if (!splitCitedStatements(visitorAnswer).length || !splitCitedStatements(expandedAnswer).length) {
