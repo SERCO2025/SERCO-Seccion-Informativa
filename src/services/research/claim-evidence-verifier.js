@@ -174,13 +174,13 @@ function createClaimEvidenceVerifier(options = {}) {
       }
       const verificationSources = selectCitedSources(claims, input.sources || []);
       if (!verificationSources.length) {
-        return { passed: false, code: "VERIFIER_NO_CITED_SOURCES", method: "independent_model_and_exact_quote_check", claims: [] };
+        return { passed: false, code: "VERIFIER_NO_CITED_SOURCES", method: "independent_semantic_evidence_check", claims: [] };
       }
       const candidates = providers.filter((provider) =>
         provider && provider.configured && provider.provider !== input.answerProvider && typeof provider.generate === "function"
       );
       if (!candidates.length) {
-        return { passed: false, code: "VERIFIER_PROVIDER_UNAVAILABLE", method: "independent_model_and_exact_quote_check", claims: [] };
+        return { passed: false, code: "VERIFIER_PROVIDER_UNAVAILABLE", method: "independent_semantic_evidence_check", claims: [] };
       }
 
       const requestedTimeoutMs = Number.isInteger(input.timeoutMs)
@@ -208,7 +208,7 @@ function createClaimEvidenceVerifier(options = {}) {
             provider: provider.provider,
             model: provider.model || null,
             durationMs: now() - providerStartedAt,
-            method: "independent_model_and_exact_quote_check",
+            method: "independent_semantic_evidence_check",
             attempts
           };
         } catch (error) {
@@ -225,7 +225,7 @@ function createClaimEvidenceVerifier(options = {}) {
       return {
         passed: false,
         code: deadlineExceeded ? "VERIFIER_DEADLINE_EXCEEDED" : "VERIFIER_ALL_PROVIDERS_FAILED",
-        method: "independent_model_and_exact_quote_check",
+        method: "independent_semantic_evidence_check",
         claims: [],
         attempts
       };
