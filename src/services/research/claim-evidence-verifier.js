@@ -148,8 +148,8 @@ function buildVerifierPrompt(query, claims, sources) {
       "No inventes contenido ni uses conocimiento externo. La paráfrasis debe conservar el significado, alcance, condiciones y magnitudes de la evidencia.",
       "Si la respuesta usa comillas para atribuir palabras textuales a una fuente, comprueba que esas palabras aparecen literalmente; si no aparecen, no la marques supported.",
       "Evalúa cada afirmación por separado. Una afirmación supported requiere respaldo directo suficiente; partially_supported significa que solo una parte está respaldada; contradicted requiere evidencia que la contradiga; unverifiable se usa cuando no hay evidencia suficiente.",
-      "No conviertas una fuente general, biográfica, social o superficialmente relacionada en respaldo técnico. Una fuente solo respalda lo que su contenido realmente explica."
-      "Si no existe evidencia textual directa suficiente, usa unverifiable y evidence vacío. Si la evidencia solo respalda una parte, usa partially_supported.",
+      "No conviertas una fuente general, biográfica, social o superficialmente relacionada en respaldo técnico. Una fuente solo respalda lo que su contenido realmente explica.",
+      "Si no existe evidencia suficiente, usa unverifiable y evidence vacío. Si la evidencia solo respalda una parte, usa partially_supported.",
       "No marques supported por plausibilidad, conocimiento general o porque una fuente mencione el tema.",
       "Devuelve exclusivamente JSON válido con la propiedad claims. Incluye todas las claimId una sola vez y no agregues ni omitas identificadores."
     ].join("\n"),
