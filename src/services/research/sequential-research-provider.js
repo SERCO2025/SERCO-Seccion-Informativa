@@ -250,6 +250,36 @@ function retainCitedResearchStatements(value) {
   };
 }
 
+function retainDirectCitedResearchStatements(value, directSourceIds) {
+  const retainedLines = [];
+  let removedStatementCount = 0;
+  let removedCitationCount = 0;
+  for (const line of String(value || "").split(/\r?\n/)) {
+    if (!line.trim() || /^\s{0,3}#{1,6}\s/.test(line)) {
+      retainedLines.push(line);
+      continue;
+    }
+    const statements = splitResearchLine(line);
+    const retainedStatements = [];
+    for (const statement of statements) {
+      const filtered = statement.replace(/\[(\d+)\]/g, (citation, rawId) => {
+        const sourceId = Number(rawId);
+        if (directSourceIds.has(sourceId)) return citation;
+        removedCitationCount += 1;
+        return "";
+      }).replace(/\s{2,}/g, " ").trim();
+      if (/\[\d+\]/.test(filtered)) retainedStatements.push(filtered);
+      else removedStatementCount += 1;
+    }
+    if (retainedStatements.length) retainedLines.push(retainedStatements.join(" "));
+  }
+  return {
+    value: retainedLines.join("\n").trim(),
+    removedStatementCount,
+    removedCitationCount
+  };
+}
+
 function parseResearchOutput(raw, sourceCount) {
   if (typeof raw !== "string" || !raw.trim()) {
     throw new ResearchSynthesisError("El proveedor no devolvió contenido.", "INVALID_RESEARCH_OUTPUT", "EMPTY_OUTPUT");
@@ -287,17 +317,53 @@ function parseResearchOutput(raw, sourceCount) {
     throw relevanceError;
   }
   let sections = { internalReport, visitorAnswer, expandedAnswer };
-  if (hasNonDirectSourceCitation(sections, sourceRelevance)) {
-    throw new ResearchSynthesisError(
-      "La síntesis citó una fuente que no fue clasificada como directamente pertinente.",
-      "INVALID_RESEARCH_CITATION",
-      "CITATION_USES_NON_DIRECT_SOURCE"
-    );
-  }
   let effectiveClaimEvidence = claimEvidence;
   let claimEvidenceMethod = "model_self_assessment_not_independent_verification";
-  let evidenceFailure = diagnoseClaimEvidenceAgainstSections(effectiveClaimEvidence, sections, sourceCount);
+  let evidenceFailure = null;
   let removedUncitedStatementCount = 0;
+
+  // Una cita no directa no debe invalidar toda la síntesis si las mismas
+  // afirmaciones conservan referencias directas suficientes. Se eliminan
+  // únicamente esas referencias y las oraciones que quedarían sin respaldo;
+  // después se reconstruye el índice para que la verificación semántica evalúe
+  // exclusivamente el contenido y las fuentes conservadas.
+  if (hasNonDirectSourceCitation(sections, sourceRelevance)) {
+    const directSourceIds = new Set(
+      sourceRelevance.filter((item) => item.classification === "direct").map((item) => item.sourceId)
+    );
+    const filteredSections = {
+      internalReport: retainDirectCitedResearchStatements(internalReport, directSourceIds),
+      visitorAnswer: retainDirectCitedResearchStatements(visitorAnswer, directSourceIds),
+      expandedAnswer: retainDirectCitedResearchStatements(expandedAnswer, directSourceIds)
+    };
+    sections = {
+      internalReport: filteredSections.internalReport.value,
+      visitorAnswer: filteredSections.visitorAnswer.value,
+      expandedAnswer: filteredSections.expandedAnswer.value
+    };
+    visitorAnswer = sections.visitorAnswer;
+    expandedAnswer = sections.expandedAnswer;
+    if (!splitCitedStatements(visitorAnswer).length || !splitCitedStatements(expandedAnswer).length) {
+      throw new ResearchSynthesisError(
+        "Al retirar las referencias no pertinentes, una sección pública quedó sin evidencia directa.",
+        "INVALID_RESEARCH_CITATION",
+        "DIRECT_CITATIONS_INSUFFICIENT_AFTER_FILTER"
+      );
+    }
+    const reconstruction = rebuildClaimEvidenceFromCitations(sections);
+    if (!reconstruction.value) {
+      throw new ResearchSynthesisError(
+        "No fue posible reconstruir las afirmaciones con las referencias directas conservadas.",
+        "INVALID_RESEARCH_CITATION",
+        "DIRECT_CITATION_EVIDENCE_REBUILD_FAILED"
+      );
+    }
+    effectiveClaimEvidence = reconstruction.value;
+    claimEvidenceMethod = "server_reconstructed_from_direct_citations_unverified";
+    evidenceFailure = diagnoseClaimEvidenceAgainstSections(effectiveClaimEvidence, sections, sourceCount);
+  } else {
+    evidenceFailure = diagnoseClaimEvidenceAgainstSections(effectiveClaimEvidence, sections, sourceCount);
+  }
 
   // Si el índice no coincide o hay oraciones públicas sin cita, conservar
   // únicamente oraciones citadas antes de reconstruir el índice editorial.
