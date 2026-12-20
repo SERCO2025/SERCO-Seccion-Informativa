@@ -1185,22 +1185,49 @@ test("detiene el failover y conserva el diagnóstico cuando ninguna fuente es pe
   assert.equal(result.sourceRelevance[0].classification, "related_insufficient");
 });
 
-test("impide citar fuentes relacionadas pero insuficientes o irrelevantes", () => {
+test("elimina solo citas no directas y reconstruye las afirmaciones con las fuentes directas", () => {
   const raw = JSON.stringify({
     internalReport: "Informe editorial con referencias [1] y [2].",
-    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
-    expandedAnswer: "La función depende del sistema estructural [1].",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1][2].",
+    expandedAnswer: "La función depende del sistema estructural [1]. Una nota basada solo en una fuente irrelevante [2].",
     sourceRelevance: [
       { sourceId: 1, classification: "direct", reason: "El contenido explica directamente el elemento estructural." },
       { sourceId: 2, classification: "irrelevant", reason: "El contenido trata de un apellido y no del concepto técnico." }
     ],
     claimEvidence: [
       { section: "internalReport", claim: "Informe editorial con referencias [1] y [2].", assessment: "supported", sourceIds: [1, 2] },
-      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1].", assessment: "supported", sourceIds: [1] },
-      { section: "expandedAnswer", claim: "La función depende del sistema estructural [1].", assessment: "supported", sourceIds: [1] }
+      { section: "visitorAnswer", claim: "Una trabe transmite cargas hacia sus apoyos [1][2].", assessment: "supported", sourceIds: [1, 2] },
+      { section: "expandedAnswer", claim: "La función depende del sistema estructural [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "Una nota basada solo en una fuente irrelevante [2].", assessment: "supported", sourceIds: [2] }
     ]
   });
-  assert.throws(() => parseResearchOutputCore(raw, 2), { code: "INVALID_RESEARCH_CITATION", subcode: "CITATION_USES_NON_DIRECT_SOURCE" });
+  const parsed = parseResearchOutputCore(raw, 2);
+  assert.equal(parsed.internalReport, "Informe editorial con referencias [1].");
+  assert.equal(parsed.visitorAnswer, "Una trabe transmite cargas hacia sus apoyos [1].");
+  assert.equal(parsed.expandedAnswer, "La función depende del sistema estructural [1].");
+  assert.equal(parsed.claimEvidenceMethod, "server_reconstructed_from_direct_citations_unverified");
+  assert.ok(parsed.claimEvidence.every((item) => item.sourceIds.every((id) => id === 1)));
+});
+
+test("rechaza la síntesis si una respuesta pública queda sin ninguna cita directa", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe editorial con referencia [1].",
+    visitorAnswer: "La afirmación solo cita una fuente no pertinente [2].",
+    expandedAnswer: "La explicación conserva evidencia directa [1].",
+    sourceRelevance: [
+      { sourceId: 1, classification: "direct", reason: "El contenido explica directamente el elemento estructural." },
+      { sourceId: 2, classification: "related_insufficient", reason: "El contenido aborda un tema cercano, pero no responde la pregunta." }
+    ],
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe editorial con referencia [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "La afirmación solo cita una fuente no pertinente [2].", assessment: "supported", sourceIds: [2] },
+      { section: "expandedAnswer", claim: "La explicación conserva evidencia directa [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  assert.throws(() => parseResearchOutputCore(raw, 2), {
+    code: "INVALID_RESEARCH_CITATION",
+    subcode: "DIRECT_CITATIONS_INSUFFICIENT_AFTER_FILTER"
+  });
 });
 
 test("detiene la síntesis cuando ninguna fuente es directamente pertinente", () => {
