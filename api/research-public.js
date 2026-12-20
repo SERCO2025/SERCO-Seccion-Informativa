@@ -155,7 +155,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       const requestStartedAt = Date.now();
       const requestId = typeof input?.requestId === "string" ? input.requestId : null;
       const result = await researchProvider.research(input);
-      let verification = { passed: false, code: "NOT_VERIFIED", method: "independent_model_and_exact_quote_check", claims: [] };
+      let verification = { passed: false, code: "NOT_VERIFIED", method: "independent_semantic_evidence_check", claims: [] };
       const verificationStartedAt = Date.now();
       if (result.status === "completed" && verifier && typeof verifier.verify === "function") {
         try {
@@ -172,7 +172,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           verification = {
             passed: false,
             code: "VERIFIER_EXECUTION_FAILED",
-            method: "independent_model_and_exact_quote_check",
+            method: "independent_semantic_evidence_check",
             claims: [],
             errorCode: typeof error.code === "string" ? error.code : "VERIFIER_ERROR"
           };
@@ -180,10 +180,16 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       }
       const verificationIsIndependent = verification.passed === true &&
         typeof verification.provider === "string" && verification.provider !== result.answerProvider &&
-        verification.method === "independent_model_and_exact_quote_check";
+        verification.method === "independent_semantic_evidence_check";
       if (verification.passed === true && !verificationIsIndependent) {
         verification = { ...verification, passed: false, code: "VERIFIER_NOT_INDEPENDENT" };
       }
+      const publishableVisitorAnswer = verificationIsIndependent && typeof verification.visitorAnswer === "string"
+        ? verification.visitorAnswer
+        : result.visitorAnswer;
+      const publishableExpandedAnswer = verificationIsIndependent && typeof verification.expandedAnswer === "string"
+        ? verification.expandedAnswer
+        : result.expandedAnswer;
       const verificationDurationMs = Date.now() - verificationStartedAt;
       const verificationAttempts = Array.isArray(verification.attempts)
         ? verification.attempts.map((attempt) => ({
@@ -262,7 +268,15 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         const sourceRelevanceInvalid = result.status === "completed" && !sourceRelevanceSchemaValid;
         const noDirectlyRelevantSource = result.status === "completed" && sourceRelevanceHasNoDirectSource;
         const publicContent = completed
-          ? buildCompletedPublicHtml(result)
+          ? buildCompletedPublicHtml({
+            ...result,
+            visitorAnswer: publishableVisitorAnswer,
+            expandedAnswer: publishableExpandedAnswer
+          }) + (verification.partial
+            ? reportToHtml("Nota de verificación: se muestran únicamente las afirmaciones con respaldo suficiente. Se omitieron " +
+              String(verification.partialCount || 0) + " afirmaciones parcialmente respaldadas y " +
+              String(verification.unsupportedCount || 0) + " sin respaldo suficiente.")
+            : "")
           : reportToHtml([
             "# Expediente pendiente de elaboración editorial",
             "",
@@ -286,7 +300,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             "Esta ficha no es una explicación validada y no está habilitada para recuperación por el asistente."
           ].join("\n"));
         const summarySource = completed
-          ? result.visitorAnswer
+          ? publishableVisitorAnswer + (verification.partial ? " Algunas afirmaciones se omitieron por respaldo parcial o insuficiente." : "")
           : "Expediente parcial de investigación externa sobre " + result.query +
             (sourceRelevanceInvalid
               ? ". La clasificación de pertinencia de las fuentes no es íntegra; el contenido quedó bloqueado para recuperación y multimedia."
@@ -331,8 +345,8 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             featured: false,
             ai_retrieval_enabled: completed,
             ...(completed ? {
-              visitorAnswer: result.visitorAnswer,
-              expandedAnswer: result.expandedAnswer
+              visitorAnswer: publishableVisitorAnswer,
+              expandedAnswer: publishableExpandedAnswer
             } : {}),
             search_metadata: {
               title: result.query,
@@ -440,13 +454,21 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
 
         return {
           ...result,
+          ...(completed ? {
+            visitorAnswer: publishableVisitorAnswer,
+            expandedAnswer: publishableExpandedAnswer
+          } : {}),
           status: verificationStatus,
           verification: {
             passed: verification.passed === true,
             code: verification.code || null,
             provider: verification.provider || null,
             model: verification.model || null,
-            method: verification.method || null
+            method: verification.method || null,
+            partial: verification.partial === true,
+            supportedCount: Number.isInteger(verification.supportedCount) ? verification.supportedCount : null,
+            partialCount: Number.isInteger(verification.partialCount) ? verification.partialCount : null,
+            unsupportedCount: Number.isInteger(verification.unsupportedCount) ? verification.unsupportedCount : null
           },
           persistence: completed ? "saved_for_review" : "saved_partial_for_review",
           publication: {
