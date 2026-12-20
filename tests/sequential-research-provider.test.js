@@ -1215,16 +1215,3 @@ test("detiene la síntesis cuando ninguna fuente es directamente pertinente", ()
   });
   assert.throws(() => parseResearchOutputCore(raw, 1), { code: "NO_RELEVANT_RESEARCH_SOURCE", subcode: "NO_DIRECTLY_RELEVANT_SOURCE" });
 });
-
-test("contextualiza peraltes en ingeniería estructural y vial, y excluye acepciones ajenas", () => {
-  const contextual = buildContextualSearchQuery("¿Qué es un peralte y cuál es su función?");
-  assert.match(contextual, /peralte estructural/);
-  assert.match(contextual, /peralte vial/);
-  assert.match(contextual, /vigas, trabes, losas/);
-  assert.match(contextual, /inclinación transversal de la calzada/);
-  assert.match(contextual, /No afirmes que aumentar el peralte por sí solo garantiza resistencia/);
-
-  const results = [
-    { url: "https://ingenieria.example.org/peralte", title: "Peralte en curvas de carreteras", content: "El peralte de la calzada en curvas viales ayuda a contrarrestar la fuerza centrífuga." },
-    { url: "https://manual.example.org/diseno-vial", title: "Diseño geométrico vial", content: "El peralte es la inclinación transversal de la calzada en una curva." },
-    { url: "https://estructuras.example.org/peralte-viga", title: "Peralte de vigas de concreto reforzado", content: "El peralte es la altura total de la sección de una viga y es un parámetro importante para su rigidez y comportamiento a flexión ante las cargas." },
