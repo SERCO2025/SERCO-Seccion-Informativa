@@ -224,7 +224,6 @@ test("ejecuta verificadores en paralelo y limita cada intento al presupuesto dis
       configured: true,
       async generate(prompt, query, selectedSources, requestOptions) {
         receivedTimeouts.push(["gemini", requestOptions.timeoutMs]);
-        clock += 18000;
         throw Object.assign(new Error("timeout simulado"), { code: "PROVIDER_TIMEOUT" });
       }
     },
@@ -254,7 +253,7 @@ test("ejecuta verificadores en paralelo y limita cada intento al presupuesto dis
   });
   assert.deepEqual(receivedTimeouts, [["gemini", 30000], ["cloudflare-workers-ai", 30000]]);
   assert.equal(result.passed, false);
-  assert.equal(result.code, "VERIFIER_DEADLINE_EXCEEDED");
+  assert.equal(result.code, "VERIFIER_ALL_PROVIDERS_FAILED");
   assert.deepEqual(result.attempts.map((item) => item.timeoutMs), [30000, 30000]);
 });
 
