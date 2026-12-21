@@ -187,7 +187,11 @@ function createClaimEvidenceVerifier(options = {}) {
         ? Math.max(0, Math.min(input.timeoutMs, totalTimeoutMs))
         : totalTimeoutMs;
       const deadline = now() + requestedTimeoutMs;
-      const providerRequestTimeoutMs = Math.min(perProviderTimeoutMs, deadline - now());
+      const remainingMs = deadline - now();
+      if (remainingMs < 1000) {
+        return { passed: false, code: "VERIFIER_DEADLINE_EXCEEDED", method: "independent_semantic_evidence_check", claims: [], attempts: [] };
+      }
+      const providerRequestTimeoutMs = Math.min(perProviderTimeoutMs, remainingMs);
       const results = await Promise.all(candidates.map(async (provider) => {
         const providerStartedAt = now();
         try {
