@@ -187,11 +187,8 @@ function createClaimEvidenceVerifier(options = {}) {
         ? Math.max(0, Math.min(input.timeoutMs, totalTimeoutMs))
         : totalTimeoutMs;
       const deadline = now() + requestedTimeoutMs;
-      const attempts = [];
-      for (const provider of candidates) {
-        const remainingMs = deadline - now();
-        if (remainingMs < 1000) break;
-        const providerRequestTimeoutMs = Math.min(perProviderTimeoutMs, remainingMs);
+      const providerRequestTimeoutMs = Math.min(perProviderTimeoutMs, deadline - now());
+      const results = await Promise.all(candidates.map(async (provider) => {
         const providerStartedAt = now();
         try {
           const prompt = buildVerifierPrompt(input.query, claims, verificationSources);
@@ -204,22 +201,35 @@ function createClaimEvidenceVerifier(options = {}) {
           const parsed = parseVerifierOutput(generated && generated.raw);
           const checked = validateVerifierClaims(parsed, claims, verificationSources);
           return {
-            ...checked,
+            checked,
             provider: provider.provider,
             model: provider.model || null,
-            durationMs: now() - providerStartedAt,
-            method: "independent_semantic_evidence_check",
-            attempts
+            durationMs: now() - providerStartedAt
           };
         } catch (error) {
-          attempts.push({
-            provider: provider.provider,
-            model: provider.model || null,
-            code: typeof error.code === "string" ? error.code : "VERIFIER_ERROR",
-            durationMs: now() - providerStartedAt,
-            timeoutMs: providerRequestTimeoutMs
-          });
+          return {
+            error: {
+              provider: provider.provider,
+              model: provider.model || null,
+              code: typeof error.code === "string" ? error.code : "VERIFIER_ERROR",
+              durationMs: now() - providerStartedAt,
+              timeoutMs: providerRequestTimeoutMs
+            }
+          };
         }
+      }));
+      const attempts = results.filter((item) => item.error).map((item) => item.error);
+      const successfulResults = results.filter((item) => item.checked);
+      const selected = successfulResults.find((item) => item.checked.passed) || successfulResults[0];
+      if (selected) {
+        return {
+          ...selected.checked,
+          provider: selected.provider,
+          model: selected.model,
+          durationMs: selected.durationMs,
+          method: "independent_semantic_evidence_check",
+          attempts
+        };
       }
       const deadlineExceeded = deadline - now() < 1000;
       return {
@@ -228,6 +238,7 @@ function createClaimEvidenceVerifier(options = {}) {
         method: "independent_semantic_evidence_check",
         claims: [],
         attempts
+      };
       };
     }
   };
