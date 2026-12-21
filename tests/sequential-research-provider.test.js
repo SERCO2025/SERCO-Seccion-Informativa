@@ -1261,6 +1261,8 @@ test("limita el contenido enviado a los modelos sin alterar las fuentes completa
   assert.match(prompt.user, /contenido recortado para limitar el contexto enviado al modelo/);
   assert.doesNotMatch(prompt.user, /MARCADOR_FINAL_NO_ENVIAR/);
   assert.match(prompt.system, /Si la consulta pregunta por una viga de concreto, una fuente que solo explica vigas metálicas/);
+  assert.match(prompt.system, /NO exijas que la fuente responda por sí sola toda la consulta/);
+  assert.match(prompt.system, /transcripción identifica explícitamente el peralte como altura de una viga de concreto reforzado/);
   assert.equal(sources[0].extractedContent.length, originalContentLength);
   assert.equal(sources.length, 8);
 });
