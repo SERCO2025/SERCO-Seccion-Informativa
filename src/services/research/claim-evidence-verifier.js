@@ -243,7 +243,6 @@ function createClaimEvidenceVerifier(options = {}) {
         claims: [],
         attempts
       };
-      };
     }
   };
 }
