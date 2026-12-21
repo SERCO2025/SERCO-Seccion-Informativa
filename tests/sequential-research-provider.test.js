@@ -326,6 +326,43 @@ test("construye adaptadores solo con las credenciales presentes y conserva model
   assert.deepEqual(adapters.map((item) => item.provider), [...PROVIDER_ORDER]);
 });
 
+test("limita el presupuesto de salida de Groq para evitar reservas excesivas de tokens", async () => {
+  let sentBody;
+  const adapters = createProviderAdapters({
+    env: { GROQ_API_KEY: "groq-test" },
+    fetchImpl: async (_url, options) => {
+      sentBody = JSON.parse(options.body);
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: rawResult }, finish_reason: "stop" }] };
+        }
+      };
+    }
+  });
+  const groq = adapters.find((item) => item.provider === "groq");
+  await groq.generate({ system: "system", user: "user" }, "consulta", []);
+  assert.equal(sentBody.max_completion_tokens, 3000);
+});
+
+test("clasifica HTTP 413 rate_limit_exceeded de Groq como límite de tokens", async () => {
+  const adapters = createProviderAdapters({
+    env: { GROQ_API_KEY: "groq-test" },
+    fetchImpl: async () => ({
+      ok: false,
+      status: 413,
+      async text() {
+        return JSON.stringify({ error: { type: "tokens", code: "rate_limit_exceeded" } });
+      }
+    })
+  });
+  const groq = adapters.find((item) => item.provider === "groq");
+  await assert.rejects(
+    () => groq.generate({ system: "system", user: "user" }, "consulta", []),
+    { code: "PROVIDER_RATE_LIMITED", subcode: "HTTP_413_TYPE_tokens_CODE_rate_limit_exceeded" }
+  );
+});
+
 test("rechaza un índice editorial inválido", () => {
   assert.throws(() => parseResearchOutput(JSON.stringify({
     internalReport: "Informe",
