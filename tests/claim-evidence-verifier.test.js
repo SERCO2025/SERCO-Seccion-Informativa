@@ -215,7 +215,7 @@ test("falla de forma cerrada cuando no existe un proveedor independiente", async
 });
 
 
-test("limita la verificación al presupuesto restante y distribuye el tiempo entre proveedores", async () => {
+test("ejecuta verificadores en paralelo y limita cada intento al presupuesto disponible", async () => {
   let clock = 1000;
   const receivedTimeouts = [];
   const providers = [
@@ -223,8 +223,8 @@ test("limita la verificación al presupuesto restante y distribuye el tiempo ent
       provider: "gemini",
       configured: true,
       async generate(prompt, query, selectedSources, requestOptions) {
-        receivedTimeouts.push(requestOptions.timeoutMs);
-        clock += 30000;
+        receivedTimeouts.push(["gemini", requestOptions.timeoutMs]);
+        clock += 18000;
         throw Object.assign(new Error("timeout simulado"), { code: "PROVIDER_TIMEOUT" });
       }
     },
@@ -232,8 +232,8 @@ test("limita la verificación al presupuesto restante y distribuye el tiempo ent
       provider: "cloudflare-workers-ai",
       configured: true,
       async generate(prompt, query, selectedSources, requestOptions) {
-        receivedTimeouts.push(requestOptions.timeoutMs);
-        clock += 15000;
+        receivedTimeouts.push(["cloudflare-workers-ai", requestOptions.timeoutMs]);
+        clock += 18000;
         throw Object.assign(new Error("timeout simulado"), { code: "PROVIDER_TIMEOUT" });
       }
     }
@@ -252,10 +252,10 @@ test("limita la verificación al presupuesto restante y distribuye el tiempo ent
     sources,
     timeoutMs: 45000
   });
-  assert.deepEqual(receivedTimeouts, [30000, 15000]);
+  assert.deepEqual(receivedTimeouts, [["gemini", 30000], ["cloudflare-workers-ai", 30000]]);
   assert.equal(result.passed, false);
   assert.equal(result.code, "VERIFIER_DEADLINE_EXCEEDED");
-  assert.deepEqual(result.attempts.map((item) => item.timeoutMs), [30000, 15000]);
+  assert.deepEqual(result.attempts.map((item) => item.timeoutMs), [30000, 30000]);
 });
 
 test("no inicia la verificación cuando la solicitud ya agotó su presupuesto", async () => {
@@ -281,7 +281,7 @@ test("no inicia la verificación cuando la solicitud ya agotó su presupuesto", 
 });
 
 
-test("usa un segundo proveedor independiente dentro del presupuesto por intento", async () => {
+test("usa el verificador independiente disponible aunque el otro falle en paralelo", async () => {
   let clock = 0;
   const calls = [];
   const verifier = createClaimEvidenceVerifier({
