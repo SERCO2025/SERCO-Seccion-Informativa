@@ -764,7 +764,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.deepEqual(calls[1].body.response_format.json_schema.schema.required, [
     "internalReport", "visitorAnswer", "expandedAnswer", "sourceRelevance", "claimEvidence"
   ]);
-  assert.equal(calls[1].body.max_completion_tokens, 12000);
+  assert.equal(calls[1].body.max_completion_tokens, 3000);
   assert.equal(calls[1].body.reasoning_effort, "low");
   assert.equal(generated[1].finishReason, "stop");
 
