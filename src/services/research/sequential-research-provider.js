@@ -569,8 +569,8 @@ async function requestJson(fetchImpl, url, headers, body, timeoutMs) {
     const remoteParam = safeRemotePart(remoteError && remoteError.param);
     const remoteDetails = [remoteType && "TYPE_" + remoteType, remoteCode && "CODE_" + remoteCode, remoteParam && "PARAM_" + remoteParam].filter(Boolean);
     const httpSubcode = "HTTP_" + response.status + (remoteDetails.length ? "_" + remoteDetails.join("_") : "");
-    if (response.status === 429) {
-      throw new ResearchSynthesisError("El proveedor alcanzó su límite de solicitudes.", "PROVIDER_RATE_LIMITED", httpSubcode);
+    if (response.status === 429 || remoteCode.toLowerCase() === "rate_limit_exceeded") {
+      throw new ResearchSynthesisError("El proveedor alcanzó su límite de solicitudes o tokens.", "PROVIDER_RATE_LIMITED", httpSubcode);
     }
     if (response.status === 401 || response.status === 403) {
       throw new ResearchSynthesisError("El proveedor rechazó la credencial o el acceso.", "PROVIDER_ACCESS_DENIED", httpSubcode);
@@ -661,7 +661,12 @@ function createProviderAdapters(options = {}) {
           messages: [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }],
           temperature: 0.2,
           reasoning_effort: "low",
-          max_completion_tokens: 12000,
+          // Evita reservar un presupuesto de salida excesivo que puede disparar
+          // límites de tokens por minuto en Groq. La respuesta editorial habitual
+          // cabe en este límite; si se trunca, el failover conserva su comportamiento.
+          max_completion_tokens: Number.isInteger(requestOptions.maxCompletionTokens)
+            ? Math.min(Math.max(requestOptions.maxCompletionTokens, 1000), 6000)
+            : 3000,
           response_format: prompt.responseFormat || {
             type: "json_schema",
             json_schema: {
