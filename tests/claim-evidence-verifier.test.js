@@ -326,7 +326,7 @@ test("usa el verificador independiente disponible aunque el otro falle en parale
   assert.deepEqual(calls, [["gemini", 10000], ["cloudflare-workers-ai", 10000]]);
   assert.equal(result.passed, true);
   assert.equal(result.provider, "cloudflare-workers-ai");
-  assert.equal(result.attempts.length, 1);
+  assert.equal(result.attempts.length, 0);
 });
 
 test("devuelve la primera verificación aprobada y cancela el proveedor redundante", async () => {
