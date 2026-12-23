@@ -532,20 +532,27 @@ function validateClaimEvidenceAgainstSections(value, sections, sourceCount) {
   return true;
 }
 
-async function requestJson(fetchImpl, url, headers, body, timeoutMs) {
+async function requestJson(fetchImpl, url, headers, body, timeoutMs, externalSignal) {
   if (typeof fetchImpl !== "function") {
     throw new ResearchSynthesisError("El entorno no dispone de fetch.", "PROVIDER_NOT_AVAILABLE");
   }
   let response;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const requestSignal = externalSignal
+    ? AbortSignal.any([timeoutSignal, externalSignal])
+    : timeoutSignal;
   try {
     response = await fetchImpl(url, {
       method: "POST",
       headers: Object.assign({ "Content-Type": "application/json" }, headers || {}),
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: requestSignal
     });
   } catch (error) {
-    const timeout = error && (error.name === "TimeoutError" || error.name === "AbortError");
+    if (externalSignal && externalSignal.aborted) {
+      throw new ResearchSynthesisError("La verificación fue cancelada porque otro proveedor ya completó una comprobación válida.", "PROVIDER_ABORTED");
+    }
+    const timeout = timeoutSignal.aborted || error && (error.name === "TimeoutError" || error.name === "AbortError");
     throw new ResearchSynthesisError(
       timeout ? "El proveedor excedió el tiempo máximo." : "No fue posible conectar con el proveedor.",
       timeout ? "PROVIDER_TIMEOUT" : "PROVIDER_UNAVAILABLE"
@@ -638,7 +645,8 @@ function createProviderAdapters(options = {}) {
               responseMimeType: "application/json"
             }
           },
-          getRequestTimeout(geminiTimeoutMs, requestOptions)
+          getRequestTimeout(geminiTimeoutMs, requestOptions),
+          requestOptions.signal
         );
         const candidate = Array.isArray(payload.candidates) ? payload.candidates[0] : null;
         const parts = candidate && candidate.content && Array.isArray(candidate.content.parts) ? candidate.content.parts : [];
@@ -712,7 +720,7 @@ function createProviderAdapters(options = {}) {
             }
           },
           stream: false
-        }, getRequestTimeout(groqTimeoutMs, requestOptions));
+        }, getRequestTimeout(groqTimeoutMs, requestOptions), requestOptions.signal);
         const choice = Array.isArray(payload.choices) ? payload.choices[0] : null;
         return {
           raw: choice && choice.message ? choice.message.content : "",
@@ -740,7 +748,8 @@ function createProviderAdapters(options = {}) {
             max_tokens: 5000,
             stream: false
           },
-          getRequestTimeout(cloudflareTimeoutMs, requestOptions)
+          getRequestTimeout(cloudflareTimeoutMs, requestOptions),
+          requestOptions.signal
         );
         const choice = Array.isArray(payload.choices) ? payload.choices[0] : null;
         return {
