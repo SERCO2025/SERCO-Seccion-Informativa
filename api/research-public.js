@@ -14,10 +14,10 @@ const tavilySearchProvider = createTavilySearchProvider();
 // El límite global de Vercel y el presupuesto restante de verificación siguen vigentes.
 const researchAdapters = createProviderAdapters({ geminiTimeoutMs: 12000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 12000 });
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
-// Acorta el primer intento de síntesis para reservar más tiempo a la verificación independiente.
-// Gemini se prueba primero porque en los registros recientes respondió o falló rápidamente;
-// Cloudflare queda como respaldo independiente si Gemini no completa la verificación.
-const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: [researchAdapters.find((item) => item.provider === "gemini"), researchAdapters.find((item) => item.provider === "cloudflare-workers-ai")].filter(Boolean), perProviderTimeoutMs: 18000, totalTimeoutMs: 38000 });
+// Reserva hasta 25 segundos por verificador en paralelo, dentro del presupuesto
+// restante de la función. No se relajan los criterios: si ambos proveedores agotan
+// el tiempo, la investigación permanece privada y sin publicar.
+const claimEvidenceVerifier = createClaimEvidenceVerifier({ providers: [researchAdapters.find((item) => item.provider === "gemini"), researchAdapters.find((item) => item.provider === "cloudflare-workers-ai")].filter(Boolean), perProviderTimeoutMs: 25000, totalTimeoutMs: 38000 });
 const persistence = createArticlePersistence();
 
 function escapeHtml(value) {
