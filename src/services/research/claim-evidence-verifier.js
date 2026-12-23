@@ -192,24 +192,31 @@ function createClaimEvidenceVerifier(options = {}) {
         return { passed: false, code: "VERIFIER_DEADLINE_EXCEEDED", method: "independent_semantic_evidence_check", claims: [], attempts: [] };
       }
       const providerRequestTimeoutMs = Math.min(perProviderTimeoutMs, remainingMs);
-      const results = await Promise.all(candidates.map(async (provider) => {
+      const controllers = new Map();
+      let resolveFirstPassed;
+      const firstPassed = new Promise((resolve) => { resolveFirstPassed = resolve; });
+      const tasks = candidates.map(async (provider) => {
         const providerStartedAt = now();
+        const controller = new AbortController();
+        controllers.set(provider.provider, controller);
         try {
           const prompt = buildVerifierPrompt(input.query, claims, verificationSources);
           const generated = await provider.generate(
             prompt,
             input.query,
             verificationSources,
-            { timeoutMs: providerRequestTimeoutMs }
+            { timeoutMs: providerRequestTimeoutMs, signal: controller.signal }
           );
           const parsed = parseVerifierOutput(generated && generated.raw);
           const checked = validateVerifierClaims(parsed, claims, verificationSources);
-          return {
+          const result = {
             checked,
             provider: provider.provider,
             model: provider.model || null,
             durationMs: now() - providerStartedAt
           };
+          if (checked.passed) resolveFirstPassed(result);
+          return result;
         } catch (error) {
           return {
             error: {
@@ -221,10 +228,29 @@ function createClaimEvidenceVerifier(options = {}) {
             }
           };
         }
-      }));
+      });
+      const allResults = Promise.all(tasks);
+      const winner = await Promise.race([
+        firstPassed.then((selected) => ({ selected })),
+        allResults.then((results) => ({ results }))
+      ]);
+      if (winner.selected) {
+        for (const [providerName, controller] of controllers) {
+          if (providerName !== winner.selected.provider) controller.abort();
+        }
+        return {
+          ...winner.selected.checked,
+          provider: winner.selected.provider,
+          model: winner.selected.model,
+          durationMs: winner.selected.durationMs,
+          method: "independent_semantic_evidence_check",
+          attempts: []
+        };
+      }
+      const results = winner.results;
       const attempts = results.filter((item) => item.error).map((item) => item.error);
       const successfulResults = results.filter((item) => item.checked);
-      const selected = successfulResults.find((item) => item.checked.passed) || successfulResults[0];
+      const selected = successfulResults[0];
       if (selected) {
         return {
           ...selected.checked,
