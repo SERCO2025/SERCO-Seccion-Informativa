@@ -328,3 +328,46 @@ test("usa el verificador independiente disponible aunque el otro falle en parale
   assert.equal(result.provider, "cloudflare-workers-ai");
   assert.equal(result.attempts.length, 1);
 });
+
+test("devuelve la primera verificación aprobada y cancela el proveedor redundante", async () => {
+  let redundantAborted = false;
+  let redundantStarted = false;
+  const verifier = createClaimEvidenceVerifier({
+    totalTimeoutMs: 20000,
+    perProviderTimeoutMs: 15000,
+    providers: [
+      {
+        provider: "gemini",
+        configured: true,
+        async generate(prompt, query, selectedSources, requestOptions) {
+          redundantStarted = true;
+          return new Promise((resolve, reject) => {
+            requestOptions.signal.addEventListener("abort", () => {
+              redundantAborted = true;
+              reject(Object.assign(new Error("cancelled"), { code: "PROVIDER_ABORTED" }));
+            }, { once: true });
+          });
+        }
+      },
+      {
+        provider: "cloudflare-workers-ai",
+        configured: true,
+        async generate() {
+          return { raw: JSON.stringify({ claims: supportedItems() }) };
+        }
+      }
+    ]
+  });
+  const result = await verifier.verify({
+    query: "Consulta técnica",
+    answerProvider: "groq",
+    visitorAnswer: "Una trabe transmite cargas hacia sus apoyos [1].",
+    expandedAnswer: "Puede apoyarse en columnas o muros [1].",
+    sources
+  });
+  assert.equal(redundantStarted, true);
+  assert.equal(result.passed, true);
+  assert.equal(result.provider, "cloudflare-workers-ai");
+  assert.equal(redundantAborted, true);
+});
+
