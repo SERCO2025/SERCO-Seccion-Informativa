@@ -57,16 +57,16 @@ function hasExactKeys(value, expectedKeys) {
 }
 
 function parseVerifierOutput(raw) {
-  if (typeof raw !== "string" || !raw.trim()) throw new Error("VERIFIER_EMPTY_OUTPUT");
+  if (typeof raw !== "string" || !raw.trim()) throw Object.assign(new Error("VERIFIER_EMPTY_OUTPUT"), { code: "VERIFIER_EMPTY_OUTPUT" });
   let parsed;
   try {
     const cleaned = raw.trim().replace(/^\uFEFF/, "").replace(/^\s*```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "");
     parsed = JSON.parse(cleaned);
   } catch {
-    throw new Error("VERIFIER_INVALID_JSON");
+    throw Object.assign(new Error("VERIFIER_INVALID_JSON"), { code: "VERIFIER_INVALID_JSON" });
   }
   if (!hasExactKeys(parsed, ["claims"]) || !Array.isArray(parsed.claims)) {
-    throw new Error("VERIFIER_INVALID_SCHEMA");
+    throw Object.assign(new Error("VERIFIER_INVALID_SCHEMA"), { code: "VERIFIER_INVALID_SCHEMA" });
   }
   return parsed.claims;
 }
@@ -253,6 +253,7 @@ function createClaimEvidenceVerifier(options = {}) {
               provider: provider.provider,
               model: provider.model || null,
               code: typeof error.code === "string" ? error.code : "VERIFIER_ERROR",
+              subcode: typeof error.subcode === "string" ? error.subcode : null,
               durationMs: now() - providerStartedAt,
               timeoutMs: providerRequestTimeoutMs
             }
