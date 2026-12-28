@@ -1344,3 +1344,31 @@ test("permite configurar un modelo Gemini ligero y pensamiento mínimo para veri
   assert.match(capturedUrl, /gemini-3\.5-flash-lite:generateContent/);
   assert.equal(capturedBody.generationConfig.thinkingConfig.thinkingLevel, "MINIMAL");
 });
+
+
+test("identifica cuando Gemini devuelve una respuesta vacía al verificador", async () => {
+  const adapters = createProviderAdapters({
+    geminiModel: "gemini-3.5-flash-lite",
+    env: { GEMINI_API_KEY: "gemini-test-key" },
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      async json() {
+        return {
+          promptFeedback: { blockReason: "SAFETY" },
+          candidates: []
+        };
+      }
+    })
+  });
+
+  await assert.rejects(
+    adapters[0].generate(
+      { system: "Verificación", user: "Consulta" },
+      "Consulta",
+      [],
+      { timeoutMs: 12000 }
+    ),
+    { code: "PROVIDER_EMPTY_RESPONSE", subcode: "GEMINI_SAFETY" }
+  );
+});
