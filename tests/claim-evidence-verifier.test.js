@@ -43,6 +43,53 @@ function supportedItems() {
 }
 
 
+test("usa el índice editorial para separar afirmaciones y limitar sus fuentes candidatas", () => {
+  const claims = buildClaims(
+    "Una respuesta resumida [1].",
+    "Una respuesta ampliada [1].",
+    [
+      { section: "internalReport", claim: "Afirmación interna no pública.", sourceIds: [2] },
+      { section: "visitorAnswer", claim: "El peralte es la altura de la viga.", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "Una mayor altura suele aumentar la rigidez.", assessment: "partial", sourceIds: [1] }
+    ]
+  );
+  assert.deepEqual(claims, [
+    { id: "visitorAnswer:0", section: "visitorAnswer", text: "El peralte es la altura de la viga.", sourceIds: [1] },
+    { id: "expandedAnswer:0", section: "expandedAnswer", text: "Una mayor altura suele aumentar la rigidez.", sourceIds: [1] }
+  ]);
+  const selected = selectCitedSources(claims, [
+    ...sources,
+    { id: 2, title: "Otra fuente", url: "https://example.org/otra", evidenceText: "Contenido de una fuente no candidata." }
+  ]);
+  assert.deepEqual(selected.map((source) => source.id), [1]);
+});
+
+test("impide que una afirmación use una fuente distinta de las asociadas en el índice", () => {
+  const claims = buildClaims("", "", [
+    { section: "visitorAnswer", claim: "El peralte es la altura de la viga.", sourceIds: [1] },
+    { section: "expandedAnswer", claim: "La viga transmite cargas.", sourceIds: [1] }
+  ]);
+  const result = validateVerifierClaims([
+    {
+      claimId: "visitorAnswer:0",
+      assessment: "supported",
+      explanation: "Prueba",
+      evidence: [{ sourceId: 2, support: "La fuente dos explica el concepto." }]
+    },
+    {
+      claimId: "expandedAnswer:0",
+      assessment: "supported",
+      explanation: "Prueba",
+      evidence: [{ sourceId: 1, support: "La fuente uno explica la transmisión de cargas." }]
+    }
+  ], claims, [
+    ...sources,
+    { id: 2, title: "Otra fuente", url: "https://example.org/otra", evidenceText: "La fuente dos explica el concepto." }
+  ]);
+  assert.equal(result.passed, false);
+  assert.equal(result.code, "VERIFIER_SOURCE_NOT_CITED_FOR_CLAIM");
+});
+
 test("envía al verificador únicamente las fuentes citadas por las respuestas", () => {
   const claims = answerClaims();
   const prompt = buildVerifierPrompt("¿Qué es una trabe?", claims, [
