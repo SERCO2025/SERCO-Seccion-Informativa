@@ -54,8 +54,8 @@ test("usa el índice editorial para separar afirmaciones y limitar sus fuentes c
     ]
   );
   assert.deepEqual(claims, [
-    { id: "visitorAnswer:0", section: "visitorAnswer", text: "El peralte es la altura de la viga.", sourceIds: [1] },
-    { id: "expandedAnswer:0", section: "expandedAnswer", text: "Una mayor altura suele aumentar la rigidez.", sourceIds: [1] }
+    { id: "visitorAnswer:0", section: "visitorAnswer", text: "El peralte es la altura de la viga.", displayText: "Una respuesta resumida [1].", sourceIds: [1] },
+    { id: "expandedAnswer:0", section: "expandedAnswer", text: "Una mayor altura suele aumentar la rigidez.", displayText: "Una respuesta ampliada [1].", sourceIds: [1] }
   ]);
   const selected = selectCitedSources(claims, [
     ...sources,
