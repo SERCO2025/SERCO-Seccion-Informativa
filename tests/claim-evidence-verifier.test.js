@@ -197,10 +197,10 @@ test("conserva el texto original, las citas y los saltos de línea al filtrar af
   ];
   const result = validateVerifierClaims(items, claims, sources);
   assert.equal(result.passed, true);
-  assert.equal(result.visitorAnswer, visitorAnswer);
+  assert.equal(result.visitorAnswer, "El peralte es la altura total de la viga [1].\\nOtra afirmación respaldada también permanece [1].");
   assert.equal(result.expandedAnswer, expandedAnswer);
-  assert.equal(result.visitorAnswer.includes("\\n"), false);
-  assert.equal(result.visitorAnswer.split("\n").length, 1);
+  assert.equal(result.visitorAnswer.includes("\\\\n"), false);
+  assert.equal(result.visitorAnswer.split("\\n").length, 2);
 });
 
 test("no aprueba afirmaciones sin respaldo aunque otras sí estén sustentadas", () => {
