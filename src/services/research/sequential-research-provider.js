@@ -656,8 +656,21 @@ function createProviderAdapters(options = {}) {
         );
         const candidate = Array.isArray(payload.candidates) ? payload.candidates[0] : null;
         const parts = candidate && candidate.content && Array.isArray(candidate.content.parts) ? candidate.content.parts : [];
+        const raw = parts.filter((part) => typeof part.text === "string").map((part) => part.text).join("\n");
+        if (!raw.trim()) {
+          const blockReason = payload.promptFeedback && payload.promptFeedback.blockReason;
+          const finishReason = candidate && candidate.finishReason;
+          const safeReason = String(blockReason || finishReason || "NO_TEXT")
+            .replace(/[^a-zA-Z0-9_.-]/g, "_")
+            .slice(0, 80);
+          throw new ResearchSynthesisError(
+            "Gemini no devolvió texto utilizable para la verificación.",
+            "PROVIDER_EMPTY_RESPONSE",
+            "GEMINI_" + safeReason
+          );
+        }
         return {
-          raw: parts.filter((part) => typeof part.text === "string").map((part) => part.text).join("\n"),
+          raw,
           finishReason: candidate && candidate.finishReason || null,
           usage: payload.usageMetadata || null
         };
