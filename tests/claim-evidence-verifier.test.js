@@ -167,6 +167,42 @@ test("permite respuesta parcial cuando al menos una afirmación está respaldada
   assert.equal(result.expandedAnswer, "");
 });
 
+test("conserva el texto original, las citas y los saltos de línea al filtrar afirmaciones aprobadas", () => {
+  const visitorAnswer = "El peralte es la altura total de la viga [1]. Otra afirmación respaldada también permanece [1].";
+  const expandedAnswer = "Una mayor altura puede aumentar la rigidez del elemento [1].";
+  const claims = buildClaims(visitorAnswer, expandedAnswer, [
+    { section: "visitorAnswer", claim: "La dimensión vertical total corresponde al peralte de la viga.", sourceIds: [1] },
+    { section: "visitorAnswer", claim: "La segunda afirmación tiene respaldo documental.", sourceIds: [1] },
+    { section: "expandedAnswer", claim: "Incrementar la altura puede elevar la rigidez del elemento.", sourceIds: [1] }
+  ]);
+  const items = [
+    {
+      claimId: "visitorAnswer:0",
+      assessment: "supported",
+      explanation: "La fuente define la dimensión.",
+      evidence: [{ sourceId: 1, support: "La fuente identifica el peralte como la altura de la viga." }]
+    },
+    {
+      claimId: "visitorAnswer:1",
+      assessment: "supported",
+      explanation: "La fuente respalda la afirmación.",
+      evidence: [{ sourceId: 1, support: "La fuente describe el efecto estructural indicado." }]
+    },
+    {
+      claimId: "expandedAnswer:0",
+      assessment: "supported",
+      explanation: "La fuente respalda la relación.",
+      evidence: [{ sourceId: 1, support: "La fuente explica que una viga más alta suele tener mayor rigidez." }]
+    }
+  ];
+  const result = validateVerifierClaims(items, claims, sources);
+  assert.equal(result.passed, true);
+  assert.equal(result.visitorAnswer, visitorAnswer);
+  assert.equal(result.expandedAnswer, expandedAnswer);
+  assert.equal(result.visitorAnswer.includes("\\n"), false);
+  assert.equal(result.visitorAnswer.split("\n").length, 1);
+});
+
 test("no aprueba afirmaciones sin respaldo aunque otras sí estén sustentadas", () => {
   const items = supportedItems();
   items[1].assessment = "unverifiable";
