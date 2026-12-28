@@ -176,6 +176,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             answerProvider: result.answerProvider,
             visitorAnswer: result.visitorAnswer,
             expandedAnswer: result.expandedAnswer,
+            claimEvidence: result.claimEvidence,
             sources: result.sources,
             // Reserva 5 segundos del límite de Vercel para persistencia y respuesta HTTP.
             timeoutMs: Math.max(0, 55000 - (Date.now() - requestStartedAt))
