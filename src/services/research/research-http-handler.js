@@ -153,7 +153,7 @@ function createResearchHttpHandler(provider, options = {}) {
         typeof result.answerProvider === "string" &&
         typeof result.verification.provider === "string" &&
         result.verification.provider !== result.answerProvider &&
-        result.verification.method === "independent_model_and_exact_quote_check";
+        result.verification.method === "independent_semantic_evidence_check";
       const invalidSourceRelevance = !sourceRelevanceSchemaValid && (researchSources.length > 0 || verificationIsIndependent);
       const noDirectlyRelevantSources = sourceRelevanceValidationCode === "NO_DIRECTLY_RELEVANT_SOURCE";
       const independentlyVerified = verificationIsIndependent && sourceRelevanceHasDirectSource;
