@@ -432,6 +432,15 @@ test("el prompt reconoce todas las áreas de SERCO y exige pertinencia semántic
   assert.match(prompt.system, /evidencia es insuficiente/);
 });
 
+test("el prompt distingue peralte total y efectivo, comportamiento del concreto y jurisdicción normativa", () => {
+  const prompt = buildResearchPrompt("¿Qué es el peralte en una viga de concreto?", []);
+  assert.match(prompt.system, /distingue el peralte total de la sección \(h\) del peralte efectivo \(d\)/);
+  assert.match(prompt.system, /el concreto sí aporta resistencia a compresión/);
+  assert.match(prompt.system, /No digas que aumentar el peralte reduce automáticamente el momento aplicado/);
+  assert.match(prompt.system, /no los presentes como requisito mexicano si la fuente pertenece a otra jurisdicción/);
+  assert.match(prompt.system, /no uses como único respaldo publicaciones sociales, resúmenes estudiantiles o agregadores de contenido/);
+});
+
 test("el prompt exige referencias en todas las oraciones de las respuestas al visitante", () => {
   const prompt = buildResearchPrompt("¿Qué es una trabe?", []);
   assert.match(prompt.system, /Cada oración completa de la respuesta debe terminar con una o más referencias/);
