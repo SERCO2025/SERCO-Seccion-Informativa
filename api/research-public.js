@@ -66,14 +66,22 @@ function sanitizeDiagnosticMessage(error) {
     .slice(0, 500);
 }
 
-function buildPartialResearchReport(result) {
+function buildPartialResearchReport(result, verification = null) {
+  const verificationUnavailable = verification && [
+    "VERIFIER_ALL_PROVIDERS_FAILED",
+    "VERIFIER_PROVIDER_UNAVAILABLE",
+    "VERIFIER_DEADLINE_EXCEEDED",
+    "VERIFIER_EXECUTION_FAILED"
+  ].includes(verification.code);
   const lines = [
     "# Expediente parcial de investigación",
     "",
     "Consulta: " + result.query,
     "",
     result.status === "verification_failed"
-      ? "Estado: la síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas."
+      ? verificationUnavailable
+        ? "Estado: la síntesis se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores."
+        : "Estado: la síntesis se generó, pero no superó la verificación independiente de afirmaciones y citas."
       : result.fallbackReason === "no_relevant_research_source"
         ? "Estado: las fuentes recuperadas fueron evaluadas y ninguna resultó directamente pertinente; no se elaboró una respuesta sustantiva."
         : "Estado: Tavily recuperó fuentes, pero ninguno de los proveedores de síntesis completó una explicación validada.",
@@ -270,7 +278,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
         : [];
       const internalReport = result.status === "completed"
         ? String(result.internalReport || "")
-        : buildPartialResearchReport(result);
+        : buildPartialResearchReport(result, verification);
 
       console.info("[research:persistence] report_ready", {
         requestId,
