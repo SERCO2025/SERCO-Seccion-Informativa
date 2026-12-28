@@ -32,6 +32,7 @@ test("la interfaz distingue indisponibilidad de verificadores de un rechazo de v
   const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   assert.match(source, /verificationUnavailable=resultStatus==="verification_failed"/);
   assert.match(source, /result\.verification&&result\.verification\.code/);
+  assert.match(source, /no fue posible completar la verificación independiente por indisponibilidad temporal\\/i\.test\(String\(result\.message\|\|""\)\)/);
   assert.match(source, /No fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores/);
   assert.match(source, /La síntesis no superó la verificación independiente/);
 });
