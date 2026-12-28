@@ -200,6 +200,8 @@ officialExpandedToggle.addEventListener("click",()=>{
   const hasVerifiedAnswer=resultStatus==="completed"&&
    typeof result.visitorAnswer==="string"&&result.visitorAnswer.trim()&&
    typeof result.expandedAnswer==="string"&&result.expandedAnswer.trim();
+  const verificationUnavailable=resultStatus==="verification_failed"&&
+   ["VERIFIER_ALL_PROVIDERS_FAILED","VERIFIER_PROVIDER_UNAVAILABLE","VERIFIER_DEADLINE_EXCEEDED","VERIFIER_EXECUTION_FAILED"].includes(String(result.verification&&result.verification.code||""));
   const hasPartialEvidence=["sources_only","verification_failed"].includes(resultStatus);
   if(!hasVerifiedAnswer&&!hasPartialEvidence){
    throw new Error("El servidor respondió, pero no entregó una respuesta verificada ni un expediente parcial utilizable. Estado: "+(resultStatus||"no especificado")+".");
@@ -212,7 +214,9 @@ officialExpandedToggle.addEventListener("click",()=>{
     :synthesisUnavailable
      ?(result.message||"Los servicios de IA no pudieron completar la síntesis ni la clasificación. No se muestran fuentes ni respuesta.")
      :resultStatus==="verification_failed"
-     ?(result.message||"La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión editorial; no se publicará una respuesta sin verificar.")
+     ?(result.message||(verificationUnavailable
+       ?"La síntesis se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión editorial; no se publicó una respuesta sin verificar."
+       :"La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión editorial; no se publicará una respuesta sin verificar."))
      :"Tavily recuperó fuentes, pero los proveedores de IA no completaron una síntesis validada. Se muestran los extractos disponibles para revisión; no constituyen una respuesta aprobada.";
   expandedAnswer.textContent=hasVerifiedAnswer?result.expandedAnswer:"";
   if(hasVerifiedAnswer)show(expandedAnswerToggle);else hide(expandedAnswerToggle);
@@ -238,7 +242,9 @@ officialExpandedToggle.addEventListener("click",()=>{
    :invalidSourceRelevance
    ?(result.persistence==="saved_partial_for_review"?"La clasificación de pertinencia no fue válida. No se mostraron fuentes ni respuesta; el expediente quedó guardado de forma privada para revisión editorial.":"La clasificación de pertinencia no fue válida. No se mostraron fuentes ni respuesta.")
    :result.status==="verification_failed"
-   ?(result.persistence==="saved_partial_for_review"?"Las fuentes se recuperaron. La síntesis no superó la verificación independiente y el expediente parcial quedó guardado para revisión editorial. No se publicó una respuesta sin verificar.":"Las fuentes se recuperaron, pero la síntesis no superó la verificación independiente.")
+   ?(verificationUnavailable
+     ?(result.persistence==="saved_partial_for_review"?"Las fuentes se recuperaron. No fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores; el expediente parcial quedó guardado para revisión editorial. No se publicó una respuesta sin verificar.":"Las fuentes se recuperaron, pero los verificadores no estuvieron disponibles para completar la evaluación independiente.")
+     :(result.persistence==="saved_partial_for_review"?"Las fuentes se recuperaron. La síntesis no superó la verificación independiente y el expediente parcial quedó guardado para revisión editorial. No se publicó una respuesta sin verificar.":"Las fuentes se recuperaron, pero la síntesis no superó la verificación independiente."))
    :result.status==="sources_only"
     ?(noRelevantSources
       ?(result.persistence==="saved_partial_for_review"?"Búsqueda terminada. No se encontraron fuentes pertinentes; los resultados descartados quedaron únicamente en el expediente privado para revisión editorial.":"Búsqueda terminada. No se encontraron fuentes pertinentes y no fue posible guardar el expediente editorial.")
