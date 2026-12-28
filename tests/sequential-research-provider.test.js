@@ -1303,3 +1303,35 @@ test("limita el contenido enviado a los modelos sin alterar las fuentes completa
   assert.equal(sources[0].extractedContent.length, originalContentLength);
   assert.equal(sources.length, 8);
 });
+
+
+test("permite configurar un modelo Gemini ligero y pensamiento mínimo para verificación", async () => {
+  let capturedUrl = "";
+  let capturedBody = null;
+  const adapters = createProviderAdapters({
+    geminiModel: "gemini-3.5-flash-lite",
+    geminiThinkingLevel: "MINIMAL",
+    env: { GEMINI_API_KEY: "gemini-test-key" },
+    fetchImpl: async (url, init) => {
+      capturedUrl = url;
+      capturedBody = JSON.parse(init.body);
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return { candidates: [{ content: { parts: [{ text: rawResult }] } }] };
+        }
+      };
+    }
+  });
+
+  await adapters[0].generate(
+    { system: "Verificación", user: "Consulta" },
+    "Consulta",
+    [],
+    { timeoutMs: 12000 }
+  );
+
+  assert.match(capturedUrl, /gemini-3\.5-flash-lite:generateContent/);
+  assert.equal(capturedBody.generationConfig.thinkingConfig.thinkingLevel, "MINIMAL");
+});
