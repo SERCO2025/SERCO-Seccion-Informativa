@@ -29,6 +29,7 @@ function buildClaims(visitorAnswer, expandedAnswer, claimEvidence) {
       return structured.map((item) => {
         const section = item.section;
         const index = counters[section]++;
+        const originalStatements = splitAnswerClaims(section === "visitorAnswer" ? visitorAnswer : expandedAnswer);
         const sourceIds = Array.isArray(item.sourceIds)
           ? [...new Set(item.sourceIds.filter((id) => Number.isInteger(id) && id > 0))]
           : [];
@@ -36,14 +37,15 @@ function buildClaims(visitorAnswer, expandedAnswer, claimEvidence) {
           id: section + ":" + index,
           section,
           text: item.claim.trim(),
+          displayText: originalStatements[index] || item.claim.trim(),
           sourceIds
         };
       });
     }
   }
   return [
-    ...splitAnswerClaims(visitorAnswer).map((text, index) => ({ id: "visitorAnswer:" + index, section: "visitorAnswer", text })),
-    ...splitAnswerClaims(expandedAnswer).map((text, index) => ({ id: "expandedAnswer:" + index, section: "expandedAnswer", text }))
+    ...splitAnswerClaims(visitorAnswer).map((text, index) => ({ id: "visitorAnswer:" + index, section: "visitorAnswer", text, displayText: text })),
+    ...splitAnswerClaims(expandedAnswer).map((text, index) => ({ id: "expandedAnswer:" + index, section: "expandedAnswer", text, displayText: text }))
   ];
 }
 
@@ -131,8 +133,8 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
       .map((item) => item.claimId));
     filteredAnswers[section] = sectionClaims
       .filter((claim) => supportedIds.has(claim.id))
-      .map((claim) => claim.text)
-      .join("\\n");
+      .map((claim) => claim.displayText || claim.text)
+      .join("\n");
   }
   return {
     passed,
