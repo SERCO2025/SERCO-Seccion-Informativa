@@ -229,7 +229,9 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             provider: attempt && attempt.provider || null,
             model: attempt && attempt.model || null,
             code: attempt && attempt.code || null,
-            durationMs: Number.isFinite(attempt && attempt.durationMs) ? attempt.durationMs : null
+            subcode: attempt && attempt.subcode || null,
+            durationMs: Number.isFinite(attempt && attempt.durationMs) ? attempt.durationMs : null,
+            timeoutMs: Number.isFinite(attempt && attempt.timeoutMs) ? attempt.timeoutMs : null
           }))
           : []
       });
