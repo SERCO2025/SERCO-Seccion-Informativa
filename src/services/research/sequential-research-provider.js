@@ -620,6 +620,7 @@ function createProviderAdapters(options = {}) {
     ? Math.min(Math.max(value, 1000), 30000)
     : timeoutMs;
   const geminiTimeoutMs = providerTimeout(options.geminiTimeoutMs);
+  const geminiThinkingLevel = typeof options.geminiThinkingLevel === "string" ? options.geminiThinkingLevel : "LOW";
   const groqTimeoutMs = providerTimeout(options.groqTimeoutMs);
   const cloudflareTimeoutMs = providerTimeout(options.cloudflareTimeoutMs);
   const env = options.env || process.env;
@@ -641,7 +642,7 @@ function createProviderAdapters(options = {}) {
             contents: [{ role: "user", parts: [{ text: prompt.user + "\n\nConsulta original: " + query }] }],
             generationConfig: {
               temperature: 0.2,
-              thinkingConfig: { thinkingLevel: "LOW" },
+              thinkingConfig: { thinkingLevel: geminiThinkingLevel },
               responseMimeType: "application/json"
             }
           },
