@@ -197,9 +197,10 @@ officialExpandedToggle.addEventListener("click",()=>{
   researchMeta.textContent="INVESTIGACIÓN EXTERNA · TAVILY + "+providerLabel+
    (typeof result.model==="string"&&result.model.trim()?" · "+result.model.trim():"")+
    " · NO ES CONTENIDO OFICIAL SERCO";
-  const hasVerifiedAnswer=resultStatus==="completed"&&
-   typeof result.visitorAnswer==="string"&&result.visitorAnswer.trim()&&
-   typeof result.expandedAnswer==="string"&&result.expandedAnswer.trim();
+  const verifiedVisitorAnswer=typeof result.visitorAnswer==="string"?result.visitorAnswer.trim():"";
+  const verifiedExpandedAnswer=typeof result.expandedAnswer==="string"?result.expandedAnswer.trim():"";
+  const hasVerifiedAnswer=resultStatus==="completed"&&(verifiedVisitorAnswer.length>0||verifiedExpandedAnswer.length>0);
+  const hasExpandedAnswer=hasVerifiedAnswer&&verifiedVisitorAnswer.length>0&&verifiedExpandedAnswer.length>0;
   const verificationUnavailable=resultStatus==="verification_failed"&&(
    ["VERIFIER_ALL_PROVIDERS_FAILED","VERIFIER_PROVIDER_UNAVAILABLE","VERIFIER_DEADLINE_EXCEEDED","VERIFIER_EXECUTION_FAILED"].includes(String(result.verification&&result.verification.code||""))||
    /no fue posible completar la verificación independiente por indisponibilidad temporal/i.test(String(result.message||""))
@@ -208,7 +209,7 @@ officialExpandedToggle.addEventListener("click",()=>{
   if(!hasVerifiedAnswer&&!hasPartialEvidence){
    throw new Error("El servidor respondió, pero no entregó una respuesta verificada ni un expediente parcial utilizable. Estado: "+(resultStatus||"no especificado")+".");
   }
-  report.textContent=hasVerifiedAnswer?result.visitorAnswer:
+  report.textContent=hasVerifiedAnswer?(verifiedVisitorAnswer||verifiedExpandedAnswer):
    invalidSourceRelevance
     ?(result.message||"No fue posible validar la clasificación de pertinencia de las fuentes. No se muestran referencias ni se elabora una respuesta.")
     :noRelevantSources
@@ -220,9 +221,9 @@ officialExpandedToggle.addEventListener("click",()=>{
        ?"La síntesis se generó, pero no fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores. Se conservaron las fuentes para revisión editorial; no se publicó una respuesta sin verificar."
        :"La síntesis no superó la verificación independiente. Se conservaron las fuentes para revisión editorial; no se publicará una respuesta sin verificar."))
      :"Tavily recuperó fuentes, pero los proveedores de IA no completaron una síntesis validada. Se muestran los extractos disponibles para revisión; no constituyen una respuesta aprobada.";
-  expandedAnswer.textContent=hasVerifiedAnswer?result.expandedAnswer:"";
-  if(hasVerifiedAnswer)show(expandedAnswerToggle);else hide(expandedAnswerToggle);
-  research.querySelector("h2").textContent=hasVerifiedAnswer?"Respuesta complementaria":invalidSourceRelevance?"Investigación bloqueada":noRelevantSources?"Investigación sin fuentes pertinentes":synthesisUnavailable?"Síntesis no disponible":"Fuentes recuperadas";
+  expandedAnswer.textContent=hasExpandedAnswer?verifiedExpandedAnswer:"";
+  if(hasExpandedAnswer)show(expandedAnswerToggle);else hide(expandedAnswerToggle);
+  research.querySelector("h2").textContent=hasVerifiedAnswer?(verifiedVisitorAnswer?"Respuesta complementaria":"Respuesta externa verificada"):invalidSourceRelevance?"Investigación bloqueada":noRelevantSources?"Investigación sin fuentes pertinentes":synthesisUnavailable?"Síntesis no disponible":"Fuentes recuperadas";
   hide(expandedAnswerPanel);
   expandedAnswerToggle.textContent="Ver explicación ampliada";
   const sourcesHeading=el("researchSourcesHeading");
