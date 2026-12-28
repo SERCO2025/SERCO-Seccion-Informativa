@@ -200,8 +200,10 @@ officialExpandedToggle.addEventListener("click",()=>{
   const hasVerifiedAnswer=resultStatus==="completed"&&
    typeof result.visitorAnswer==="string"&&result.visitorAnswer.trim()&&
    typeof result.expandedAnswer==="string"&&result.expandedAnswer.trim();
-  const verificationUnavailable=resultStatus==="verification_failed"&&
-   ["VERIFIER_ALL_PROVIDERS_FAILED","VERIFIER_PROVIDER_UNAVAILABLE","VERIFIER_DEADLINE_EXCEEDED","VERIFIER_EXECUTION_FAILED"].includes(String(result.verification&&result.verification.code||""));
+  const verificationUnavailable=resultStatus==="verification_failed"&&(
+   ["VERIFIER_ALL_PROVIDERS_FAILED","VERIFIER_PROVIDER_UNAVAILABLE","VERIFIER_DEADLINE_EXCEEDED","VERIFIER_EXECUTION_FAILED"].includes(String(result.verification&&result.verification.code||""))||
+   /no fue posible completar la verificación independiente por indisponibilidad temporal/i.test(String(result.message||""))
+  );
   const hasPartialEvidence=["sources_only","verification_failed"].includes(resultStatus);
   if(!hasVerifiedAnswer&&!hasPartialEvidence){
    throw new Error("El servidor respondió, pero no entregó una respuesta verificada ni un expediente parcial utilizable. Estado: "+(resultStatus||"no especificado")+".");
