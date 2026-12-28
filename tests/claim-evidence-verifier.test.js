@@ -244,9 +244,10 @@ test("rechaza identificadores faltantes, duplicados y ajenos", () => {
   assert.equal(validateVerifierClaims(unknown, answerClaims(), sources).code, "VERIFIER_CLAIM_ID_INVALID");
 });
 
-test("rechaza JSON inválido y estructura raíz incorrecta", () => {
-  assert.throws(() => parseVerifierOutput("no es json"), /VERIFIER_INVALID_JSON/);
-  assert.throws(() => parseVerifierOutput("{\"items\":[]}"), /VERIFIER_INVALID_SCHEMA/);
+test("rechaza JSON inválido y estructura raíz incorrecta con códigos diagnosticables", () => {
+  assert.throws(() => parseVerifierOutput(""), { code: "VERIFIER_EMPTY_OUTPUT" });
+  assert.throws(() => parseVerifierOutput("no es json"), { code: "VERIFIER_INVALID_JSON" });
+  assert.throws(() => parseVerifierOutput("{\"items\":[]}"), { code: "VERIFIER_INVALID_SCHEMA" });
   assert.deepEqual(parseVerifierOutput("```json\n{\"claims\":[]}\n```"), []);
 });
 
