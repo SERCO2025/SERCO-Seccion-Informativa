@@ -28,6 +28,14 @@ test("la interfaz bloquea la presentación pública cuando la clasificación de 
   assert.doesNotMatch(source, /invalidSourceRelevance[\s\S]{0,700}Se muestran las fuentes externas sin síntesis de IA/);
 });
 
+test("la interfaz distingue indisponibilidad de verificadores de un rechazo de verificación", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  assert.match(source, /verificationUnavailable=resultStatus==="verification_failed"/);
+  assert.match(source, /result\.verification&&result\.verification\.code/);
+  assert.match(source, /No fue posible completar la verificación independiente por indisponibilidad temporal de los verificadores/);
+  assert.match(source, /La síntesis no superó la verificación independiente/);
+});
+
 test("la interfaz no muestra la explicación ampliada cuando la verificación independiente falla", () => {
   const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   assert.match(source, /resultStatus==="verification_failed"\s*\?\(result\.message/);
