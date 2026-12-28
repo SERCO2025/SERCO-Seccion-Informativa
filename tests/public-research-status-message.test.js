@@ -40,6 +40,8 @@ test("la interfaz distingue indisponibilidad de verificadores de un rechazo de v
 test("la interfaz no muestra la explicación ampliada cuando la verificación independiente falla", () => {
   const source = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   assert.match(source, /resultStatus==="verification_failed"\s*\?\(result\.message/);
-  assert.match(source, /expandedAnswer\.textContent=hasVerifiedAnswer\?result\.expandedAnswer:""/);
-  assert.match(source, /if\(hasVerifiedAnswer\)show\(expandedAnswerToggle\);else hide\(expandedAnswerToggle\)/);
+  assert.match(source, /const hasVerifiedAnswer=resultStatus==="completed"&&\(verifiedVisitorAnswer\.length>0\|\|verifiedExpandedAnswer\.length>0\)/);
+  assert.match(source, /report\.textContent=hasVerifiedAnswer\?\(verifiedVisitorAnswer\|\|verifiedExpandedAnswer\):/);
+  assert.match(source, /const hasExpandedAnswer=hasVerifiedAnswer&&verifiedVisitorAnswer\.length>0&&verifiedExpandedAnswer\.length>0/);
+  assert.match(source, /if\(hasExpandedAnswer\)show\(expandedAnswerToggle\);else hide\(expandedAnswerToggle\)/);
 });
