@@ -357,7 +357,7 @@ test("reintenta Groq en JSON object mode cuando rechaza el esquema estricto", as
           ok: false,
           status: 400,
           async text() {
-            return JSON.stringify({ error: { code: "json_validate_failed" } });
+            return JSON.stringify({ error: { type: "invalid_request_error", code: "json_validate_failed", param: "response_format" } });
           }
         };
       }
