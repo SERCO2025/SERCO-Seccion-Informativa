@@ -436,6 +436,10 @@ test("el prompt distingue peralte total y efectivo, comportamiento del concreto 
   const prompt = buildResearchPrompt("¿Qué es el peralte en una viga de concreto?", []);
   assert.match(prompt.system, /distingue el peralte total de la sección \(h\) del peralte efectivo \(d\)/);
   assert.match(prompt.system, /el concreto sí aporta resistencia a compresión/);
+  assert.match(prompt.system, /No describas el peralte mediante patines salvo que la fuente trate expresamente una sección con patines/);
+  assert.match(prompt.system, /No introduzcas perfiles ni vigas de acero en la respuesta pública cuando la consulta sea sobre concreto/);
+  assert.match(prompt.system, /Distingue rigidez a flexión y resistencia a flexión/);
+  assert.match(prompt.system, /No extrapoles al concreto afirmaciones obtenidas únicamente de perfiles de acero/);
   assert.match(prompt.system, /No digas que aumentar el peralte reduce automáticamente el momento aplicado/);
   assert.match(prompt.system, /ni los presentes como requisito mexicano si la fuente pertenece a otra jurisdicción/);
   assert.match(prompt.system, /no uses como único respaldo publicaciones sociales, resúmenes estudiantiles o agregadores de contenido/);
@@ -1306,9 +1310,13 @@ test("limita el contenido enviado a los modelos sin alterar las fuentes completa
   assert.ok(prompt.user.length < 24000);
   assert.match(prompt.user, /contenido recortado para limitar el contexto enviado al modelo/);
   assert.doesNotMatch(prompt.user, /MARCADOR_FINAL_NO_ENVIAR/);
-  assert.match(prompt.system, /Si la consulta pregunta por una viga de concreto, una fuente que solo explica vigas metálicas/);
+  assert.match(prompt.system, /una fuente que solo explica vigas metálicas, perfiles IPR\/IPS, celosías o estructuras de acero nunca es direct/);
+  assert.match(prompt.system, /No la cites ni la uses para justificar afirmaciones de la respuesta pública sobre concreto/);
+  assert.match(prompt.system, /Solo sería pertinente para una comparación si la propia consulta solicita comparar concreto y acero/);
   assert.match(prompt.system, /NO exijas que la fuente responda por sí sola toda la consulta/);
   assert.match(prompt.system, /transcripción identifica explícitamente el peralte como altura de una viga de concreto reforzado/);
+  assert.match(prompt.system, /una fuente dedicada únicamente a acero no puede clasificarse direct/);
+  assert.match(prompt.system, /tampoco puede recibir citas en visitorAnswer o expandedAnswer/);
   assert.equal(sources[0].extractedContent.length, originalContentLength);
   assert.equal(sources.length, 8);
 });
