@@ -434,7 +434,8 @@ test("el prompt reconoce todas las áreas de SERCO y exige pertinencia semántic
 
 test("el prompt distingue peralte total y efectivo, comportamiento del concreto y jurisdicción normativa", () => {
   const prompt = buildResearchPrompt("¿Qué es el peralte en una viga de concreto?", []);
-  assert.match(prompt.system, /distingue el peralte total de la sección \(h\) del peralte efectivo \(d\)/);
+  assert.match(prompt.system, /El peralte total \(h\) es la dimensión vertical completa de la sección transversal/);
+  assert.match(prompt.system, /Distingue el peralte efectivo \(d\)/);
   assert.match(prompt.system, /el concreto sí aporta resistencia a compresión/);
   assert.match(prompt.system, /No describas el peralte mediante patines salvo que la fuente trate expresamente una sección con patines/);
   assert.match(prompt.system, /No introduzcas perfiles ni vigas de acero en la respuesta pública cuando la consulta sea sobre concreto/);
