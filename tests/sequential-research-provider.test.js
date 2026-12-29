@@ -342,7 +342,7 @@ test("limita el presupuesto de salida de Groq para evitar reservas excesivas de 
   });
   const groq = adapters.find((item) => item.provider === "groq");
   await groq.generate({ system: "system", user: "user" }, "consulta", []);
-  assert.equal(sentBody.max_completion_tokens, 3000);
+  assert.equal(sentBody.max_completion_tokens, 1500);
 });
 
 test("clasifica HTTP 413 rate_limit_exceeded de Groq como límite de tokens", async () => {
@@ -778,7 +778,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.deepEqual(calls[1].body.response_format.json_schema.schema.required, [
     "internalReport", "visitorAnswer", "expandedAnswer", "sourceRelevance", "claimEvidence"
   ]);
-  assert.equal(calls[1].body.max_completion_tokens, 3000);
+  assert.equal(calls[1].body.max_completion_tokens, 1500);
   assert.equal(calls[1].body.reasoning_effort, "low");
   assert.equal(generated[1].finishReason, "stop");
 
