@@ -683,7 +683,7 @@ function createProviderAdapters(options = {}) {
       async generate(prompt, query, sources, requestOptions = {}) {
         const apiKey = options.groqApiKey || env.GROQ_API_KEY;
         const model = options.groqModel || env.GROQ_MODEL || DEFAULT_MODELS.groq;
-        const payload = await requestJson(fetchImpl, GROQ_URL, { Authorization: "Bearer " + apiKey }, {
+        const groqRequestBody = {
           model,
           messages: [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }],
           temperature: 0.2,
@@ -739,7 +739,30 @@ function createProviderAdapters(options = {}) {
             }
           },
           stream: false
-        }, getRequestTimeout(groqTimeoutMs, requestOptions), requestOptions.signal);
+        };
+        const timeout = getRequestTimeout(groqTimeoutMs, requestOptions);
+        let payload;
+        try {
+          payload = await requestJson(
+            fetchImpl, GROQ_URL, { Authorization: "Bearer " + apiKey },
+            groqRequestBody, timeout, requestOptions.signal
+          );
+        } catch (error) {
+          // Si Groq rechaza su validador de JSON Schema, reintenta una sola vez
+          // en modo JSON. La aplicación conserva sus validaciones editoriales
+          // completas antes de aceptar o guardar cualquier respuesta.
+          if (prompt.responseFormat || error.subcode !== "HTTP_400_CODE_json_validate_failed") throw error;
+          console.warn("[research:groq] strict_schema_rejected_using_json_object", {
+            model,
+            code: error.code,
+            subcode: error.subcode
+          });
+          payload = await requestJson(
+            fetchImpl, GROQ_URL, { Authorization: "Bearer " + apiKey },
+            { ...groqRequestBody, response_format: { type: "json_object" } },
+            timeout, requestOptions.signal
+          );
+        }
         const choice = Array.isArray(payload.choices) ? payload.choices[0] : null;
         return {
           raw: choice && choice.message ? choice.message.content : "",
