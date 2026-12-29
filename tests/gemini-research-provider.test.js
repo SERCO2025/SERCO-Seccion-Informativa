@@ -640,3 +640,16 @@ test("clasifica organismos técnicos y no confunde clasificación de dominio con
     "unclassified"
   );
 });
+
+test("especializa peralte de vigas de concreto y excluye la acepción vial", () => {
+  const contextual = buildContextualSearchQuery(
+    "¿Qué es el peralte en una viga de concreto y qué función cumple en su resistencia estructural?"
+  );
+  assert.match(contextual, /peralte efectivo d/);
+  assert.match(contextual, /profundidad efectiva/);
+  assert.match(contextual, /concreto reforzado/);
+  assert.match(contextual, /manuales universitarios/);
+  assert.match(contextual, /reglamentos y normas de diseño estructural/);
+  assert.match(contextual, /Excluye el peralte vial/);
+  assert.doesNotMatch(contextual, /inclinación transversal de la calzada/);
+});
