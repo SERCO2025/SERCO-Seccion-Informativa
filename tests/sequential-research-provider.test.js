@@ -345,6 +345,41 @@ test("limita el presupuesto de salida de Groq para evitar reservas excesivas de 
   assert.equal(sentBody.max_completion_tokens, 1500);
 });
 
+test("reintenta Groq en JSON object mode cuando rechaza el esquema estricto", async () => {
+  const requestBodies = [];
+  const adapters = createProviderAdapters({
+    env: { GROQ_API_KEY: "groq-test" },
+    fetchImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      requestBodies.push(body);
+      if (requestBodies.length === 1) {
+        return {
+          ok: false,
+          status: 400,
+          async text() {
+            return JSON.stringify({ error: { code: "json_validate_failed" } });
+          }
+        };
+      }
+      return {
+        ok: true,
+        async json() {
+          return { choices: [{ message: { content: rawResult }, finish_reason: "stop" }] };
+        }
+      };
+    }
+  });
+  const groq = adapters.find((item) => item.provider === "groq");
+  const generated = await groq.generate({ system: "Devuelve JSON válido.", user: "consulta" }, "consulta", []);
+
+  assert.equal(requestBodies.length, 2);
+  assert.equal(requestBodies[0].response_format.type, "json_schema");
+  assert.equal(requestBodies[0].response_format.json_schema.strict, true);
+  assert.deepEqual(requestBodies[1].response_format, { type: "json_object" });
+  assert.equal(requestBodies[1].max_completion_tokens, 1500);
+  assert.equal(generated.raw, rawResult);
+});
+
 test("clasifica HTTP 413 rate_limit_exceeded de Groq como límite de tokens", async () => {
   const adapters = createProviderAdapters({
     env: { GROQ_API_KEY: "groq-test" },
