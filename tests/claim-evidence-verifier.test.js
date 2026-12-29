@@ -99,6 +99,8 @@ test("envía al verificador únicamente las fuentes citadas por las respuestas",
   const payload = JSON.parse(prompt.user);
   assert.deepEqual(payload.sources.map((item) => item.sourceId), ["1"]);
   assert.deepEqual(prompt.responseFormat, { type: "json_object" });
+  assert.match(prompt.system.join ? prompt.system.join("\\n") : prompt.system, /Si se pregunta por una viga de concreto o concreto reforzado/);
+  assert.match(prompt.system.join ? prompt.system.join("\\n") : prompt.system, /No transfieras definiciones geométricas particulares, propiedades ni efectos de un material a otro/);
 });
 
 
