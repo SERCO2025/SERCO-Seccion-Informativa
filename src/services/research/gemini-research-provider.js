@@ -69,6 +69,15 @@ function collectOutputText(response) {
 
 function buildContextualSearchQuery(query) {
   const normalized = query.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\bperaltes?\b/.test(normalized) &&
+      /\b(vigas?|trabes?)\b/.test(normalized) &&
+      /\b(concreto|hormigon)\b/.test(normalized)) {
+    return [
+      query,
+      "Contexto exclusivo de ingeniería estructural: peralte de una viga o trabe de concreto, concreto reforzado u hormigón armado. Investiga la altura total de la sección transversal h, la profundidad o peralte efectivo d cuando la fuente los distinga, el ancho de la sección, el claro, las condiciones de apoyo, las cargas, la flexión, el cortante y la rigidez.",
+      "Prioriza manuales universitarios de concreto reforzado, publicaciones académicas, reglamentos y normas de diseño estructural aplicables, institutos técnicos y documentación especializada. Busca expresamente conceptos como altura de viga, sección transversal, profundidad efectiva, momento flexionante, deformación y relación claro-peralte. Distingue definiciones geométricas de criterios de diseño; no presentes una proporción, dimensión mínima ni regla normativa sin identificar su fuente y jurisdicción. No afirmes que aumentar el peralte por sí solo garantiza resistencia: la capacidad depende también de materiales, refuerzo, geometría, cargas y apoyos. Excluye el peralte vial, curvas de carretera, programación de obras, ensayos escolares sin respaldo técnico y acepciones ajenas."
+    ].join(" ");
+  }
   if (/\b(trabes?|vigas?)\b/.test(normalized)) {
     return [
       query,
@@ -88,15 +97,6 @@ function buildContextualSearchQuery(query) {
       query,
       "Contexto exclusivo de ingeniería civil y construcción: zapata de cimentación, cimentación superficial, zapata aislada, corrida o combinada, transmisión de cargas de columnas y muros al terreno, capacidad portante, dimensiones, desplante, concreto reforzado y estudio geotécnico.",
       "Descarta acepciones de calzado, zapatos, náutica, embarcaciones, apellidos y peluquería. Prioriza normas, universidades, organismos técnicos y documentación de ingeniería estructural y geotécnica."
-    ].join(" ");
-  }
-  if (/\bperaltes?\b/.test(normalized) &&
-      /\b(vigas?|trabes?)\b/.test(normalized) &&
-      /\b(concreto|hormigon)\b/.test(normalized)) {
-    return [
-      query,
-      "Contexto exclusivo de ingeniería estructural: peralte de una viga o trabe de concreto, concreto reforzado u hormigón armado. Investiga la altura total de la sección transversal h, la profundidad o peralte efectivo d cuando la fuente los distinga, el ancho de la sección, el claro, las condiciones de apoyo, las cargas, la flexión, el cortante y la rigidez.",
-      "Prioriza manuales universitarios de concreto reforzado, publicaciones académicas, reglamentos y normas de diseño estructural aplicables, institutos técnicos y documentación especializada. Busca expresamente conceptos como altura de viga, sección transversal, profundidad efectiva, momento flexionante, deformación y relación claro-peralte. Distingue definiciones geométricas de criterios de diseño; no presentes una proporción, dimensión mínima ni regla normativa sin identificar su fuente y jurisdicción. No afirmes que aumentar el peralte por sí solo garantiza resistencia: la capacidad depende también de materiales, refuerzo, geometría, cargas y apoyos. Excluye el peralte vial, curvas de carretera, programación de obras, ensayos escolares sin respaldo técnico y acepciones ajenas."
     ].join(" ");
   }
   if (/\bperaltes?\b/.test(normalized)) {
