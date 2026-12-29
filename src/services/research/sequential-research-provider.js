@@ -693,7 +693,7 @@ function createProviderAdapters(options = {}) {
           // cabe en este límite; si se trunca, el failover conserva su comportamiento.
           max_completion_tokens: Number.isInteger(requestOptions.maxCompletionTokens)
             ? Math.min(Math.max(requestOptions.maxCompletionTokens, 1000), 6000)
-            : 3000,
+            : 1500,
           response_format: prompt.responseFormat || {
             type: "json_schema",
             json_schema: {
