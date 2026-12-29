@@ -751,7 +751,7 @@ function createProviderAdapters(options = {}) {
           // Si Groq rechaza su validador de JSON Schema, reintenta una sola vez
           // en modo JSON. La aplicación conserva sus validaciones editoriales
           // completas antes de aceptar o guardar cualquier respuesta.
-          if (prompt.responseFormat || error.subcode !== "HTTP_400_CODE_json_validate_failed") throw error;
+          if (prompt.responseFormat || !String(error.subcode || "").includes("json_validate_failed")) throw error;
           console.warn("[research:groq] strict_schema_rejected_using_json_object", {
             model,
             code: error.code,
