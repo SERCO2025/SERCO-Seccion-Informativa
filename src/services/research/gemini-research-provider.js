@@ -90,11 +90,20 @@ function buildContextualSearchQuery(query) {
       "Descarta acepciones de calzado, zapatos, náutica, embarcaciones, apellidos y peluquería. Prioriza normas, universidades, organismos técnicos y documentación de ingeniería estructural y geotécnica."
     ].join(" ");
   }
+  if (/\bperaltes?\b/.test(normalized) &&
+      /\b(vigas?|trabes?)\b/.test(normalized) &&
+      /\b(concreto|hormigon)\b/.test(normalized)) {
+    return [
+      query,
+      "Contexto exclusivo de ingeniería estructural: peralte de una viga o trabe de concreto, concreto reforzado u hormigón armado. Investiga la altura total de la sección transversal h, la profundidad o peralte efectivo d cuando la fuente los distinga, el ancho de la sección, el claro, las condiciones de apoyo, las cargas, la flexión, el cortante y la rigidez.",
+      "Prioriza manuales universitarios de concreto reforzado, publicaciones académicas, reglamentos y normas de diseño estructural aplicables, institutos técnicos y documentación especializada. Busca expresamente conceptos como altura de viga, sección transversal, profundidad efectiva, momento flexionante, deformación y relación claro-peralte. Distingue definiciones geométricas de criterios de diseño; no presentes una proporción, dimensión mínima ni regla normativa sin identificar su fuente y jurisdicción. No afirmes que aumentar el peralte por sí solo garantiza resistencia: la capacidad depende también de materiales, refuerzo, geometría, cargas y apoyos. Excluye el peralte vial, curvas de carretera, programación de obras, ensayos escolares sin respaldo técnico y acepciones ajenas."
+    ].join(" ");
+  }
   if (/\bperaltes?\b/.test(normalized)) {
     return [
       query,
-      "Contexto técnico de ingeniería civil, construcción y obras viales. Distingue al menos dos aplicaciones del peralte: (1) peralte estructural, como altura o dimensión total de la sección de vigas, trabes, losas y otros elementos, relacionada con rigidez, flexión, esfuerzos y capacidad para resistir cargas; (2) peralte vial, como inclinación transversal de la calzada en curvas, relacionada con equilibrio de fuerzas, seguridad y drenaje.",
-      "Busca evidencia para la acepción concreta de la consulta y conserva fuentes de ambas ramas cuando la pregunta sea general. Para construcción, prioriza diseño estructural, concreto reforzado, acero, secciones, claros, cargas y normas; para vías, manuales de proyecto geométrico y organismos de transporte. No afirmes que aumentar el peralte por sí solo garantiza resistencia: depende del diseño, materiales, armado, cargas y apoyos. Descarta programación, gramática, idiomas y acepciones náuticas sin relación con construcción o ingeniería civil."
+      "Contexto técnico de ingeniería civil, construcción y obras viales. Distingue las aplicaciones del peralte estructural y del peralte vial únicamente cuando la consulta no especifique el elemento o la aplicación.",
+      "Busca evidencia para la acepción concreta de la consulta. Para construcción, prioriza diseño estructural, concreto reforzado, acero, secciones, claros, cargas y normas; para vías, manuales de proyecto geométrico y organismos de transporte. No afirmes que aumentar el peralte por sí solo garantiza resistencia: depende del diseño, materiales, armado, cargas y apoyos. Descarta programación, gramática, idiomas y acepciones náuticas sin relación con construcción o ingeniería civil."
     ].join(" ");
   }
   if (/\bvarillas?\b/.test(normalized) &&
