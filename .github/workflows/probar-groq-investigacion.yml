@@ -1,0 +1,40 @@
+name: Comprobar adaptador Groq de investigación
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_groq_api_call:
+        description: "Autorizar una solicitud real a Groq (puede consumir cuota o generar cargos según la cuenta)"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: read
+
+jobs:
+  groq-research-adapter:
+    if: inputs.confirm_groq_api_call == 'yes'
+    runs-on: ubuntu-latest
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      SERCO_GROQ_REAL_TEST_CONFIRM: ${{ inputs.confirm_groq_api_call }}
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verificar credencial Groq
+        shell: bash
+        run: |
+          if [[ -z "$GROQ_API_KEY" ]]; then
+            echo "Falta el secreto GROQ_API_KEY. No se realizará ninguna solicitud."
+            exit 1
+          fi
+      - name: Probar únicamente el adaptador de investigación Groq
+        run: node scripts/check-groq-research-adapter.js
