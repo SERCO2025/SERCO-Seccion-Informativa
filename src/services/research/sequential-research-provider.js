@@ -35,7 +35,7 @@ class ResearchSynthesisError extends Error {
   }
 }
 
-const MAX_PROMPT_EVIDENCE_CHARS = 10000;
+const MAX_PROMPT_EVIDENCE_CHARS = 7000;
 const MAX_SOURCE_EVIDENCE_CHARS = 2600;
 
 function buildResearchPrompt(query, sources) {
@@ -688,81 +688,19 @@ function createProviderAdapters(options = {}) {
           messages: [{ role: "system", content: prompt.system }, { role: "user", content: prompt.user }],
           temperature: 0.2,
           reasoning_effort: "low",
-          // Evita reservar un presupuesto de salida excesivo que puede disparar
-          // límites de tokens por minuto en Groq. La respuesta editorial habitual
-          // cabe en este límite; si se trunca, el failover conserva su comportamiento.
+          // Una sola solicitud JSON evita el doble consumo que provocaba el
+          // rechazo del esquema estricto seguido de un reintento inmediato.
           max_completion_tokens: Number.isInteger(requestOptions.maxCompletionTokens)
             ? Math.min(Math.max(requestOptions.maxCompletionTokens, 1000), 6000)
             : 1000,
-          response_format: prompt.responseFormat || {
-            type: "json_schema",
-            json_schema: {
-              name: "serco_research",
-              strict: true,
-              schema: {
-                type: "object",
-                properties: {
-                  internalReport: { type: "string" },
-                  visitorAnswer: { type: "string" },
-                  expandedAnswer: { type: "string" },
-                  sourceRelevance: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        sourceId: { type: "integer" },
-                        classification: { type: "string", enum: ["direct", "related_insufficient", "irrelevant"] },
-                        reason: { type: "string" }
-                      },
-                      required: ["sourceId", "classification", "reason"],
-                      additionalProperties: false
-                    }
-                  },
-                  claimEvidence: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: {
-                        section: { type: "string", enum: ["internalReport", "visitorAnswer", "expandedAnswer"] },
-                        claim: { type: "string" },
-                        assessment: { type: "string", enum: ["supported", "partial", "unsupported", "uncertain"] },
-                        sourceIds: { type: "array", items: { type: "integer" } }
-                      },
-                      required: ["section", "claim", "assessment", "sourceIds"],
-                      additionalProperties: false
-                    }
-                  }
-                },
-                required: ["internalReport", "visitorAnswer", "expandedAnswer", "sourceRelevance", "claimEvidence"],
-                additionalProperties: false
-              }
-            }
-          },
+          response_format: prompt.responseFormat || { type: "json_object" },
           stream: false
         };
         const timeout = getRequestTimeout(groqTimeoutMs, requestOptions);
-        let payload;
-        try {
-          payload = await requestJson(
-            fetchImpl, GROQ_URL, { Authorization: "Bearer " + apiKey },
-            groqRequestBody, timeout, requestOptions.signal
-          );
-        } catch (error) {
-          // Si Groq rechaza su validador de JSON Schema, reintenta una sola vez
-          // en modo JSON. La aplicación conserva sus validaciones editoriales
-          // completas antes de aceptar o guardar cualquier respuesta.
-          if (prompt.responseFormat || !String(error.subcode || "").includes("json_validate_failed")) throw error;
-          console.warn("[research:groq] strict_schema_rejected_using_json_object", {
-            model,
-            code: error.code,
-            subcode: error.subcode
-          });
-          payload = await requestJson(
-            fetchImpl, GROQ_URL, { Authorization: "Bearer " + apiKey },
-            { ...groqRequestBody, response_format: { type: "json_object" } },
-            timeout, requestOptions.signal
-          );
-        }
+        const payload = await requestJson(
+          fetchImpl, GROQ_URL, { Authorization: "Bearer " + apiKey },
+          groqRequestBody, timeout, requestOptions.signal
+        );
         const choice = Array.isArray(payload.choices) ? payload.choices[0] : null;
         return {
           raw: choice && choice.message ? choice.message.content : "",
