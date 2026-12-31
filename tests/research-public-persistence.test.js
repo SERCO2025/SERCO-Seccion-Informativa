@@ -66,6 +66,9 @@ test("guarda las tres piezas, las evidencias y las fuentes de una síntesis comp
   const result = await provider.research({ query: "¿Qué es una trabe?" });
 
   assert.equal(result.persistence, "saved_for_review");
+  assert.equal(result.mediaCandidates.length, 1);
+  assert.equal(result.mediaCandidates[0].media_type, "image");
+  assert.equal(result.mediaCandidates[0].review_status, "pending_editorial_review");
   assert.equal(document.status, "review");
   assert.equal(document.ai_retrieval_enabled, true);
   assert.equal(document.visitorAnswer, completedResult().visitorAnswer);
