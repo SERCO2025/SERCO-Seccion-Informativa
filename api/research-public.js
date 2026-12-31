@@ -487,6 +487,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
             expandedAnswer: publishableExpandedAnswer
           } : {}),
           status: verificationStatus,
+          mediaCandidates: completed ? mediaCandidates : [],
           verification: {
             passed: verification.passed === true,
             code: verification.code || null,
