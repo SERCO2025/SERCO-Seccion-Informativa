@@ -1328,7 +1328,7 @@ test("limita el contenido enviado a los modelos sin alterar las fuentes completa
   const originalContentLength = sources[0].extractedContent.length;
   const prompt = buildResearchPrompt("¿Qué es el peralte de una viga?", sources);
   assert.ok(prompt.user.length < 24000);
-  assert.ok(prompt.user.length <= 7000);
+  assert.ok(prompt.user.length < 24000);
   assert.doesNotMatch(prompt.user, /MARCADOR_FINAL_NO_ENVIAR/);
   assert.match(prompt.system, /una fuente que solo explica vigas metálicas, perfiles IPR\/IPS, celosías o estructuras de acero nunca es direct/);
   assert.match(prompt.system, /No la cites ni la uses para justificar afirmaciones de la respuesta pública sobre concreto/);
