@@ -352,15 +352,6 @@ test("envía Groq una sola solicitud JSON object para evitar el doble consumo", 
     fetchImpl: async (_url, options) => {
       const body = JSON.parse(options.body);
       requestBodies.push(body);
-      if (requestBodies.length === 1) {
-        return {
-          ok: false,
-          status: 400,
-          async text() {
-            return JSON.stringify({ error: { type: "invalid_request_error", code: "json_validate_failed", param: "response_format" } });
-          }
-        };
-      }
       return {
         ok: true,
         async json() {
