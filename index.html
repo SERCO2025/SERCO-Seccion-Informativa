@@ -48,7 +48,7 @@ button:disabled{opacity:.55;cursor:wait}.panel{max-width:820px;margin:18px auto 
 <h2>Respuesta complementaria</h2><p id="researchReport"></p>
 <button id="expandedAnswerToggle" class="secondary" type="button">Ver explicación ampliada</button>
 <div id="expandedAnswerPanel" class="hidden"><h2>Explicación ampliada</h2><p id="expandedAnswer"></p></div>
-<h2 id="researchSourcesHeading">Fuentes consultadas</h2><ol class="sources" id="researchSources"></ol>
+<section class="answer-media hidden" id="researchMedia"><h2>Material multimedia de las fuentes</h2><p class="answer-media-credit">Recursos externos relacionados con la consulta. La fuente original se indica en cada elemento; los derechos de uso deben revisarse antes de incorporarlos a publicaciones SERCO.</p><div class="answer-media-grid" id="researchMediaGrid"></div></section><h2 id="researchSourcesHeading">Fuentes consultadas</h2><ol class="sources" id="researchSources"></ol>
 </section>
 <div class="status" id="status"></div>
 </section>
@@ -62,7 +62,7 @@ const officialMeta=el("officialMeta"),officialText=el("officialText"),officialSo
  const officialExpandedToggle=el("officialExpandedToggle"),officialExpandedPanel=el("officialExpandedPanel"),officialExpandedText=el("officialExpandedText");
 const officialMedia=el("officialMedia"),officialMediaGrid=el("officialMediaGrid");
 const consent=el("consentPanel"),consentText=el("consentText"),yes=el("researchYes"),no=el("researchNo");
-const research=el("researchPanel"),report=el("researchReport"),expandedAnswer=el("expandedAnswer"),expandedAnswerPanel=el("expandedAnswerPanel"),expandedAnswerToggle=el("expandedAnswerToggle"),sources=el("researchSources"),status=el("status");
+const research=el("researchPanel"),report=el("researchReport"),expandedAnswer=el("expandedAnswer"),expandedAnswerPanel=el("expandedAnswerPanel"),expandedAnswerToggle=el("expandedAnswerToggle"),sources=el("researchSources"),researchMedia=el("researchMedia"),researchMediaGrid=el("researchMediaGrid"),status=el("status");
 const researchMeta=el("researchMeta");
 let pendingQuery="",researchAllowed=false,researchProviderLimited=false;
 const initialQuestion=new URLSearchParams(window.location.search).get("pregunta");
@@ -101,7 +101,7 @@ function renderOfficialMedia(citations){
  if(officialMediaGrid.children.length)show(officialMedia);else hide(officialMedia);
 }
 
-function reset(){hide(official);hide(consent);hide(research);hide(expandedAnswerPanel);hide(officialExpandedPanel);hide(officialExpandedToggle);officialExpandedToggle.textContent="Ver explicación ampliada";expandedAnswerToggle.textContent="Ver explicación ampliada";yes.textContent="Sí, buscar en Internet";yes.disabled=false;no.textContent="No, gracias";officialSources.replaceChildren();officialMediaGrid.replaceChildren();hide(officialMedia);sources.replaceChildren();pendingQuery="";researchAllowed=false}
+function reset(){hide(official);hide(consent);hide(research);hide(expandedAnswerPanel);hide(officialExpandedPanel);hide(officialExpandedToggle);officialExpandedToggle.textContent="Ver explicación ampliada";expandedAnswerToggle.textContent="Ver explicación ampliada";yes.textContent="Sí, buscar en Internet";yes.disabled=false;no.textContent="No, gracias";officialSources.replaceChildren();officialMediaGrid.replaceChildren();hide(officialMedia);researchMediaGrid.replaceChildren();hide(researchMedia);sources.replaceChildren();pendingQuery="";researchAllowed=false}
 async function post(url,body){
  let response;
  try{
