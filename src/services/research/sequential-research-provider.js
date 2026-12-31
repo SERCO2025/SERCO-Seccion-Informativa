@@ -35,7 +35,7 @@ class ResearchSynthesisError extends Error {
   }
 }
 
-const MAX_PROMPT_EVIDENCE_CHARS = 18000;
+const MAX_PROMPT_EVIDENCE_CHARS = 10000;
 const MAX_SOURCE_EVIDENCE_CHARS = 2600;
 
 function buildResearchPrompt(query, sources) {
@@ -693,7 +693,7 @@ function createProviderAdapters(options = {}) {
           // cabe en este límite; si se trunca, el failover conserva su comportamiento.
           max_completion_tokens: Number.isInteger(requestOptions.maxCompletionTokens)
             ? Math.min(Math.max(requestOptions.maxCompletionTokens, 1000), 6000)
-            : 1500,
+            : 1000,
           response_format: prompt.responseFormat || {
             type: "json_schema",
             json_schema: {
