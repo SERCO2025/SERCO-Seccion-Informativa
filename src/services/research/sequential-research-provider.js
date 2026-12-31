@@ -693,7 +693,8 @@ function createProviderAdapters(options = {}) {
           max_completion_tokens: Number.isInteger(requestOptions.maxCompletionTokens)
             ? Math.min(Math.max(requestOptions.maxCompletionTokens, 1000), 6000)
             : 1000,
-          response_format: prompt.responseFormat || { type: "json_object" },
+          // El modelo GPT-OSS puede rechazar la validación JSON del endpoint Groq.
+          // El prompt ya exige JSON; parseResearchOutput valida la estructura al recibirla.
           stream: false
         };
         const timeout = getRequestTimeout(groqTimeoutMs, requestOptions);
