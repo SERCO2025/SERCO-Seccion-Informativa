@@ -10,9 +10,9 @@ const { getCitationOrder } = require("../src/services/research/citation-order");
 const { discoverPublisherMediaCandidates } = require("../src/services/publisher/media-candidate-discovery");
 
 const tavilySearchProvider = createTavilySearchProvider();
-// Reserva hasta 44 segundos para síntesis secuencial dentro del máximo de 60 segundos de Vercel.
-// Gemini y Cloudflare reciben más margen; Groq conserva un límite menor para dejar tiempo al failover y la persistencia.
-const researchAdapters = createProviderAdapters({ geminiThinkingLevel: "HIGH", geminiTimeoutMs: 18000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 18000 });
+// Reserva hasta 51 segundos para síntesis secuencial dentro del máximo de 60 segundos de Vercel.
+// Gemini recibe 25 segundos para completar el razonamiento HIGH; Groq conserva su límite breve y Cloudflare queda como último respaldo.
+const researchAdapters = createProviderAdapters({ geminiThinkingLevel: "HIGH", geminiTimeoutMs: 25000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 18000 });
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
 // La verificación usa un modelo Gemini Flash-Lite separado de la configuración
 // de síntesis y nivel de pensamiento HIGH para profundizar la revisión independiente.
