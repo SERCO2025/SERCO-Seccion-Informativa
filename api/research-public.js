@@ -15,7 +15,7 @@ const tavilySearchProvider = createTavilySearchProvider();
 const researchAdapters = createProviderAdapters({ geminiThinkingLevel: "HIGH", geminiTimeoutMs: 18000, groqTimeoutMs: 8000, cloudflareTimeoutMs: 18000 });
 const provider = createSequentialResearchProvider({ searchProvider: tavilySearchProvider, providers: researchAdapters });
 // La verificación usa un modelo Gemini Flash-Lite separado de la configuración
-// de síntesis y pensamiento mínimo para reducir latencia sin cambiar el criterio.
+// de síntesis y nivel de pensamiento HIGH para profundizar la revisión independiente.
 const verifierAdapters = createProviderAdapters({
   geminiModel: "gemini-3.5-flash-lite",
   geminiThinkingLevel: "HIGH",
