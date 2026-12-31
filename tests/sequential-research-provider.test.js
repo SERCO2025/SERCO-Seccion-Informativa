@@ -345,7 +345,7 @@ test("limita el presupuesto de salida de Groq para evitar reservas excesivas de 
   assert.equal(sentBody.max_completion_tokens, 1000);
 });
 
-test("envía Groq una sola solicitud JSON object para evitar el doble consumo", async () => {
+test("envía Groq una sola solicitud sin forzar JSON object mode", async () => {
   const requestBodies = [];
   const adapters = createProviderAdapters({
     env: { GROQ_API_KEY: "groq-test" },
@@ -364,7 +364,7 @@ test("envía Groq una sola solicitud JSON object para evitar el doble consumo", 
   const generated = await groq.generate({ system: "Devuelve JSON válido.", user: "consulta" }, "consulta", []);
 
   assert.equal(requestBodies.length, 1);
-  assert.deepEqual(requestBodies[0].response_format, { type: "json_object" });
+  assert.equal(Object.hasOwn(requestBodies[0], "response_format"), false);
   assert.equal(requestBodies[0].max_completion_tokens, 1000);
   assert.equal(generated.raw, rawResult);
 });
@@ -796,7 +796,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.equal(calls[1].url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(calls[1].init.headers.Authorization, "Bearer groq-test-key");
   assert.equal(calls[1].body.model, DEFAULT_MODELS.groq);
-  assert.deepEqual(calls[1].body.response_format, { type: "json_object" });
+  assert.equal(Object.hasOwn(calls[1].body, "response_format"), false);
   assert.equal(calls[1].body.max_completion_tokens, 1000);
   assert.equal(calls[1].body.reasoning_effort, "low");
   assert.equal(generated[1].finishReason, "stop");
@@ -808,7 +808,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
 });
 
 
-test("permite JSON object mode de Groq para el verificador sin alterar el esquema de síntesis", async () => {
+test("mantiene el formato JSON del verificador en el prompt sin forzar JSON object mode en Groq", async () => {
   let requestBody;
   const adapters = createProviderAdapters({
     env: { GROQ_API_KEY: "groq-test-key" },
@@ -830,8 +830,7 @@ test("permite JSON object mode de Groq para el verificador sin alterar el esquem
     responseFormat: { type: "json_object" }
   });
 
-  assert.equal(requestBody.response_format.type, "json_object");
-  assert.equal(Object.hasOwn(requestBody.response_format, "json_schema"), false);
+  assert.equal(Object.hasOwn(requestBody, "response_format"), false);
   assert.equal(generated.raw, JSON.stringify({ claims: [] }));
 });
 
