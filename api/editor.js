@@ -139,6 +139,51 @@ module.exports = async function editorApi(req, res) {
   if (!user) return send(res, 401, { error: { code: "UNAUTHORIZED", message: "Se requiere una sesión administrativa válida." } });
   try {
     if (req.method === "GET") {
+      if (req.query?.view === "settings") {
+        const configured = (name) => Boolean(String(process.env[name] || "").trim());
+        const enabledUnlessFalse = (name) => process.env[name] !== "false";
+        const enabledOnlyTrue = (name) => process.env[name] === "true";
+        return send(res, 200, {
+          readOnly: true,
+          generatedAt: new Date().toISOString(),
+          research: {
+            search: {
+              provider: "Tavily",
+              configured: configured("TAVILY_API_KEY"),
+              depth: "basic",
+              maxResults: 8,
+              timeoutMs: 15000,
+              images: enabledUnlessFalse("TAVILY_INCLUDE_IMAGES_ENABLED"),
+              extract: enabledOnlyTrue("TAVILY_EXTRACT_ENABLED"),
+              extractNote: "La extracción consume créditos adicionales y requiere activación explícita."
+            },
+            synthesis: {
+              order: ["gemini", "groq", "cloudflare-workers-ai"],
+              providers: [
+                { id: "gemini", name: "Gemini", configured: configured("GEMINI_API_KEY"), model: process.env.GEMINI_RESEARCH_MODEL || "gemini-3.8-flash", timeoutMs: 18000 },
+                { id: "groq", name: "Groq", configured: configured("GROQ_API_KEY"), model: process.env.GROQ_MODEL || "openai/gpt-oss-120b", timeoutMs: 8000 },
+                { id: "cloudflare-workers-ai", name: "Cloudflare Workers AI", configured: configured("CLOUDFLARE_ACCOUNT_ID") && configured("CLOUDFLARE_API_TOKEN"), model: process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash", timeoutMs: 18000 }
+              ]
+            },
+            verification: {
+              method: "Verificación semántica independiente de afirmaciones y evidencias citadas",
+              providers: [
+                { id: "gemini", name: "Gemini", configured: configured("GEMINI_API_KEY"), model: "gemini-3.5-flash-lite", thinking: "MINIMAL", timeoutMs: 18000 },
+                { id: "cloudflare-workers-ai", name: "Cloudflare Workers AI", configured: configured("CLOUDFLARE_ACCOUNT_ID") && configured("CLOUDFLARE_API_TOKEN"), model: process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash", timeoutMs: 18000 }
+              ],
+              totalTimeoutMs: 30000,
+              acceptance: "La verificación independiente debe aprobar las afirmaciones; si no hay respaldo suficiente, el expediente permanece privado."
+            },
+            editorial: {
+              currentMode: "Verificación semántica independiente; no existe todavía un nivel graduado seleccionable.",
+              humanApprovalRequired: true,
+              approvalAndPublicationSeparate: true,
+              profiles: ["Permisivo", "Muy flexible", "Flexible", "Equilibrado", "Exigente", "Muy riguroso"],
+              profilesStatus: "Propuestos para configuración futura; no modifican el criterio activo."
+            }
+          }
+        });
+      }
       const id = typeof req.query?.id === "string" ? req.query.id : "";
       if (id) {
         const articles = await supabaseRest("/rest/v1/articles?select=*&id=eq." + encodeURIComponent(id) + "&limit=1");
