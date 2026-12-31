@@ -342,10 +342,10 @@ test("limita el presupuesto de salida de Groq para evitar reservas excesivas de 
   });
   const groq = adapters.find((item) => item.provider === "groq");
   await groq.generate({ system: "system", user: "user" }, "consulta", []);
-  assert.equal(sentBody.max_completion_tokens, 1500);
+  assert.equal(sentBody.max_completion_tokens, 1000);
 });
 
-test("reintenta Groq en JSON object mode cuando rechaza el esquema estricto", async () => {
+test("envía Groq una sola solicitud JSON object para evitar el doble consumo", async () => {
   const requestBodies = [];
   const adapters = createProviderAdapters({
     env: { GROQ_API_KEY: "groq-test" },
@@ -372,11 +372,9 @@ test("reintenta Groq en JSON object mode cuando rechaza el esquema estricto", as
   const groq = adapters.find((item) => item.provider === "groq");
   const generated = await groq.generate({ system: "Devuelve JSON válido.", user: "consulta" }, "consulta", []);
 
-  assert.equal(requestBodies.length, 2);
-  assert.equal(requestBodies[0].response_format.type, "json_schema");
-  assert.equal(requestBodies[0].response_format.json_schema.strict, true);
-  assert.deepEqual(requestBodies[1].response_format, { type: "json_object" });
-  assert.equal(requestBodies[1].max_completion_tokens, 1500);
+  assert.equal(requestBodies.length, 1);
+  assert.deepEqual(requestBodies[0].response_format, { type: "json_object" });
+  assert.equal(requestBodies[0].max_completion_tokens, 1000);
   assert.equal(generated.raw, rawResult);
 });
 
@@ -807,13 +805,8 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.equal(calls[1].url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(calls[1].init.headers.Authorization, "Bearer groq-test-key");
   assert.equal(calls[1].body.model, DEFAULT_MODELS.groq);
-  assert.equal(calls[1].body.response_format.type, "json_schema");
-  assert.equal(calls[1].body.response_format.json_schema.strict, true);
-  assert.equal(calls[1].body.response_format.json_schema.schema.additionalProperties, false);
-  assert.deepEqual(calls[1].body.response_format.json_schema.schema.required, [
-    "internalReport", "visitorAnswer", "expandedAnswer", "sourceRelevance", "claimEvidence"
-  ]);
-  assert.equal(calls[1].body.max_completion_tokens, 1500);
+  assert.deepEqual(calls[1].body.response_format, { type: "json_object" });
+  assert.equal(calls[1].body.max_completion_tokens, 1000);
   assert.equal(calls[1].body.reasoning_effort, "low");
   assert.equal(generated[1].finishReason, "stop");
 
@@ -1344,7 +1337,7 @@ test("limita el contenido enviado a los modelos sin alterar las fuentes completa
   const originalContentLength = sources[0].extractedContent.length;
   const prompt = buildResearchPrompt("¿Qué es el peralte de una viga?", sources);
   assert.ok(prompt.user.length < 24000);
-  assert.match(prompt.user, /contenido recortado para limitar el contexto enviado al modelo/);
+  assert.ok(prompt.user.length <= 7000);
   assert.doesNotMatch(prompt.user, /MARCADOR_FINAL_NO_ENVIAR/);
   assert.match(prompt.system, /una fuente que solo explica vigas metálicas, perfiles IPR\/IPS, celosías o estructuras de acero nunca es direct/);
   assert.match(prompt.system, /No la cites ni la uses para justificar afirmaciones de la respuesta pública sobre concreto/);
