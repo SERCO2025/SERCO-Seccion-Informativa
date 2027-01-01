@@ -1,6 +1,7 @@
 {
-  "previewUrl": "https://seccion-informativa-4f3we96kb-luca-team6.vercel.app",
-  "requestedAt": "2027-01-01T08:02:06.934Z",
-  "purpose": "Prueba integral única de visitante SERCO; autorizar investigación externa solo si la biblioteca oficial la solicita.",
-  "retryReason": "Corregida la validación de dominio del Preview; la ejecución anterior se detuvo antes de abrir el navegador y no realizó investigación externa."
+  "previewUrl": "https://seccion-informativa-oieye5gxg-luca-team6.vercel.app",
+  "requestedAt": "2027-01-01T09:33:00.713Z",
+  "purpose": "Validación económica del flujo SERCO: biblioteca oficial, pregunta precargada y autorización externa visible; no iniciar Tavily.",
+  "retryReason": "Verificar el despliegue posterior a la corrección del verificador sin consumir créditos externos.",
+  "mode": "consent-only"
 }
