@@ -968,6 +968,22 @@ test("el validador de secciones permite omitir una sección sin afirmaciones cit
   assert.equal(validateClaimEvidenceAgainstSections(claims, sections, 1), true);
 });
 
+test("normaliza referencias que Gemini coloca después del punto final", () => {
+  const raw = JSON.stringify({
+    internalReport: "Informe documental con respaldo. [1]",
+    visitorAnswer: "Una mojonera identifica un punto de referencia en el terreno. [1]",
+    expandedAnswer: "También permite materializar puntos de control para trabajos topográficos. [1]",
+    claimEvidence: [
+      { section: "internalReport", claim: "Informe documental con respaldo [1].", assessment: "supported", sourceIds: [1] },
+      { section: "visitorAnswer", claim: "Una mojonera identifica un punto de referencia en el terreno [1].", assessment: "supported", sourceIds: [1] },
+      { section: "expandedAnswer", claim: "También permite materializar puntos de control para trabajos topográficos [1].", assessment: "supported", sourceIds: [1] }
+    ]
+  });
+  const parsed = parseResearchOutput(raw, 1);
+  assert.equal(parsed.visitorAnswer, "Una mojonera identifica un punto de referencia en el terreno [1].");
+  assert.equal(parsed.expandedAnswer, "También permite materializar puntos de control para trabajos topográficos [1].");
+});
+
 test("permite omitir una sección sin afirmaciones factuales del índice de evidencias", () => {
   const raw = JSON.stringify({
     internalReport: "Nota editorial: no se identificaron afirmaciones factuales que requieran cita.",
