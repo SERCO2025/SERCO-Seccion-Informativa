@@ -169,13 +169,15 @@ async function loadAutomationTests(){
 }
 function renderAutomationTests(){
  const rows=$("automation-tests-rows");
+ const addButton=$("automation-add");
+ if(addButton)addButton.disabled=!automationTestsState.configured;
  const items=[...(automationTestsState.automations||[]),...(automationTestsState.drafts||[])];
  if(!items.length){rows.innerHTML='<tr><td colspan="3">Todavía no hay pruebas registradas.</td></tr>';return;}
  rows.innerHTML=items.map(item=>{
   const isDraft=item.status==="draft";
   const action=isDraft
    ?'<button class="btn small" type="button" disabled>En revisión técnica</button>'
-   :'<div class="automation-actions"><button class="btn small primary" type="button" data-automation-run="'+escapeHtml(item.mode||"")+'">Ejecutar</button></div>';
+   :'<div class="automation-actions"><button class="btn small primary" type="button" data-automation-run="'+escapeHtml(item.mode||"")+'"'+(automationTestsState.configured?'':' disabled title="Configura SERCO_GITHUB_AUTOMATION_TOKEN en Vercel"')+'>Ejecutar</button></div>';
   return '<tr><td><span class="automation-name">'+escapeHtml(item.name)+'</span><span class="automation-description">'+escapeHtml(item.description)+'</span><span class="automation-meta">'+escapeHtml(item.script||"")+(isDraft?' · Borrador pendiente de revisión':'')+'</span></td><td>'+escapeHtml(item.cost||"Sin consumo externo especificado")+'</td><td>'+action+'</td></tr>';
  }).join("");
  rows.querySelectorAll("[data-automation-run]").forEach(button=>button.addEventListener("click",()=>runAutomationTest(button.dataset.automationRun)));
