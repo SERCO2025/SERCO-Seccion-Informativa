@@ -332,7 +332,15 @@ function parseResearchOutput(raw, sourceCount, query) {
     : "";
   const claimEvidence = parsed.claimEvidence;
   const sourceRelevance = parsed.sourceRelevance;
-  const definitionOpeningFailure = validateDefinitionOpening(query, visitorAnswer);\n  if (definitionOpeningFailure) {\n    throw new ResearchSynthesisError(\n      "La respuesta no comienza definiendo el concepto solicitado.",\n      "INVALID_RESEARCH_OUTPUT",\n      definitionOpeningFailure\n    );\n  }\n  if (!internalReport || !visitorAnswer || !expandedAnswer) {
+  const definitionOpeningFailure = validateDefinitionOpening(query, visitorAnswer);
+  if (definitionOpeningFailure) {
+    throw new ResearchSynthesisError(
+      "La respuesta no comienza definiendo el concepto solicitado.",
+      "INVALID_RESEARCH_OUTPUT",
+      definitionOpeningFailure
+    );
+  }
+  if (!internalReport || !visitorAnswer || !expandedAnswer) {
     throw new ResearchSynthesisError("Falta una de las secciones requeridas.", "INVALID_RESEARCH_OUTPUT", "MISSING_REQUIRED_SECTION");
   }
 
