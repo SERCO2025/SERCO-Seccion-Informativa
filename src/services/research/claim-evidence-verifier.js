@@ -165,6 +165,13 @@ function buildVerifierPrompt(query, claims, sources) {
     url: String(source.url || ""),
     evidenceText: String(source.evidenceText || source.excerpt || "")
   }));
+  const verifierClaims = claims.map((claim) => ({
+    claimId: claim.id,
+    section: claim.section,
+    claim: claim.text,
+    allowedSourceIds: Array.isArray(claim.sourceIds) ? claim.sourceIds.map(String) : [],
+    publicText: claim.displayText || claim.text
+  }));
   return {
     responseFormat: { type: "json_object" },
     system: [
@@ -177,14 +184,14 @@ function buildVerifierPrompt(query, claims, sources) {
       "Cada evidencia debe incluir sourceId y support. support explica con tus propias palabras qué fragmento o dato concreto de evidenceText respalda la afirmación; no se exige coincidencia literal ni repetir la frase de la fuente.",
       "No inventes contenido ni uses conocimiento externo. La paráfrasis debe conservar el significado, alcance, condiciones y magnitudes de la evidencia.",
       "Si la respuesta usa comillas para atribuir palabras textuales a una fuente, comprueba que esas palabras aparecen literalmente; si no aparecen, no la marques supported.",
-      "Evalúa cada afirmación por separado y usa únicamente las fuentes candidatas indicadas para esa afirmación. Una afirmación supported requiere respaldo directo suficiente; partially_supported significa que solo una parte está respaldada; contradicted requiere evidencia que la contradiga; unverifiable se usa cuando no hay evidencia suficiente. No exijas que una fuente repita las mismas palabras: acepta equivalencias técnicas y paráfrasis fieles, pero no completes con conocimiento externo.",
+      "Evalúa cada afirmación por separado. allowedSourceIds es una lista blanca estricta y exclusiva para esa afirmación: cada evidence.sourceId debe coincidir exactamente con uno de esos identificadores. Nunca uses otra fuente aunque aparezca en el arreglo sources o parezca más útil. Si ninguna fuente permitida respalda la afirmación, devuelve assessment unverifiable y evidence vacío. Una afirmación supported requiere respaldo directo suficiente; partially_supported significa que solo una parte está respaldada; contradicted requiere evidencia que la contradiga; unverifiable se usa cuando no hay evidencia suficiente. No exijas que una fuente repita las mismas palabras: acepta equivalencias técnicas y paráfrasis fieles, pero no completes con conocimiento externo.",
       "No conviertas una fuente general, biográfica, social o superficialmente relacionada en respaldo técnico. Una fuente solo respalda lo que su contenido realmente explica.",
       "Identifica el material y el sistema estructural explícitos en la consulta antes de evaluar las fuentes. Si se pregunta por una viga de concreto o concreto reforzado, una fuente cuyo contenido solo describe perfiles, vigas o estructuras de acero no respalda afirmaciones sobre el peralte, la rigidez ni la resistencia de la viga de concreto. No transfieras definiciones geométricas particulares, propiedades ni efectos de un material a otro. Una fuente de otro material solo puede respaldar una comparación si la consulta la solicita expresamente.",
       "Si no existe evidencia suficiente, usa unverifiable y evidence vacío. Si la evidencia solo respalda una parte, usa partially_supported.",
       "No marques supported por plausibilidad, conocimiento general o porque una fuente mencione el tema.",
       "Devuelve exclusivamente JSON válido con la propiedad claims. Incluye todas las claimId una sola vez y no agregues ni omitas identificadores."
     ].join("\n"),
-    user: JSON.stringify({ query, claims, sources: evidence })
+    user: JSON.stringify({ query, claims: verifierClaims, sources: evidence })
   };
 }
 
