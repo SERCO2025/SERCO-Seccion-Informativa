@@ -36,7 +36,10 @@ jobs:
           if (url.protocol !== "https:" || !url.hostname.startsWith("seccion-informativa-") || !url.hostname.endsWith("-luca-team6.vercel.app")) {
             throw new Error("La URL no pertenece al Preview autorizado de Sección Informativa SERCO.");
           }
+          const mode = request.mode || "consent-only";
+          if (!["consent-only", "full"].includes(mode)) throw new Error("Modo de prueba no permitido.");
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "url=" + url.origin + String.fromCharCode(10));
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "mode=" + mode + String.fromCharCode(10));
           NODE
       - name: Validar sintaxis del navegador automatizado
         run: node --check scripts/run-serco-e2e.js
@@ -48,6 +51,7 @@ jobs:
       - name: Ejecutar recorrido de visitante
         env:
           SERCO_E2E_PREVIEW_URL: ${{ steps.preview.outputs.url }}
+          SERCO_E2E_MODE: ${{ steps.preview.outputs.mode }}
         run: node scripts/run-serco-e2e.js
       - name: Guardar reporte de la prueba
         if: always()
