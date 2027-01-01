@@ -85,6 +85,7 @@ async function main() {
       externalResearchFinished = true;
       researchTitle = await page.locator("#researchPanel h2").innerText().catch(() => "");
       researchReport = await page.locator("#researchReport").innerText().catch(() => "");
+      statusText = await page.locator("#status").innerText().catch(() => "");
       productOutcome = classifyOutcome(researchTitle, researchReport, statusText);
       if (productOutcome !== "verified") {
         failure = "La investigación externa terminó sin respuesta verificada. Resultado: " + productOutcome + ".";
