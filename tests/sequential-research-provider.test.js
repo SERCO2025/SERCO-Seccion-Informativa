@@ -90,11 +90,14 @@ test("descarta una síntesis sin definición inicial y continúa con el siguient
   const calls = [];
   const invalid = JSON.parse(rawResult);
   invalid.visitorAnswer = "Sirve para materializar puntos de referencia [1].";
+  const valid = JSON.parse(rawResult);
+  valid.visitorAnswer = "Una mojonera topográfica es una marca fija en el terreno [1].";
+  valid.claimEvidence.find((item) => item.section === "visitorAnswer").claim = valid.visitorAnswer;
   const provider = createSequentialResearchProvider({
     searchProvider: searchProvider({ count: 0 }),
     providers: [
       adapter("gemini", async () => { calls.push("gemini"); return { raw: JSON.stringify(invalid) }; }),
-      adapter("groq", async () => { calls.push("groq"); return { raw: rawResult }; })
+      adapter("groq", async () => { calls.push("groq"); return { raw: JSON.stringify(valid) }; })
     ]
   });
 
