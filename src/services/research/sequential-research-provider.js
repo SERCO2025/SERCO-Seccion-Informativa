@@ -294,10 +294,10 @@ function normalizeTrailingCitationPlacement(value) {
 }
 
 function validateDefinitionOpening(query, visitorAnswer) {
-  const normalizedQuery = String(query || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-  if (!/^\\s*(?:que es|que se entiende por|define|definicion de)\\b/.test(normalizedQuery)) return null;
-  const firstSentence = String(visitorAnswer || "").trim().split(/(?<=[.!?])\\s+/)[0] || "";
-  if (!/\\b(?:es|son|consiste en|se define como|se denomina|se trata de|corresponde a)\\b/i.test(firstSentence)) {
+  const normalizedQuery = String(query || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^[¿¡\s]+/, "");
+  if (!/^(?:que es|que se entiende por|define|definicion de)\b/.test(normalizedQuery)) return null;
+  const firstSentence = String(visitorAnswer || "").trim().split(/(?<=[.!?])\s+/)[0] || "";
+  if (!/\b(?:es|son|consiste en|se define como|se denomina|se trata de|corresponde a)\b/i.test(firstSentence)) {
     return "DEFINITION_QUESTION_WITHOUT_DEFINITION_OPENING";
   }
   return null;
@@ -964,6 +964,7 @@ module.exports = {
   DEFAULT_MODELS,
   ResearchSynthesisError,
   buildResearchPrompt,
+  validateDefinitionOpening,
   diagnoseClaimEvidenceSchema,
   parseResearchOutput,
   validateClaimEvidenceAgainstSections,
