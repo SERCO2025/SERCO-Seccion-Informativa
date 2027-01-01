@@ -42,7 +42,7 @@ async function main() {
     await page.waitForFunction(() => {
       const meta = document.querySelector("#officialMeta");
       return meta && /COBERTURA:/i.test(meta.textContent || "");
-    }, { timeout: 45000 });
+    }, null, { timeout: 45000 });
 
     const officialMeta = await page.locator("#officialMeta").innerText();
     const officialText = await page.locator("#officialText").innerText();
@@ -59,7 +59,7 @@ async function main() {
         const panelVisible = panel && !panel.classList.contains("hidden");
         const consentVisible = consent && !consent.classList.contains("hidden");
         return !busy && (panelVisible || consentVisible);
-      }, { timeout: 90000 });
+      }, null, { timeout: 90000 });
       externalResearchFinished = true;
     } else {
       failure = "La biblioteca oficial no solicitó autorización externa; la prueba se detuvo para evitar consumir búsquedas innecesarias.";
