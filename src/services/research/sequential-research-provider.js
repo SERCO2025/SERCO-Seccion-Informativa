@@ -288,7 +288,7 @@ function retainDirectCitedResearchStatements(value, directSourceIds) {
 
 function normalizeTrailingCitationPlacement(value) {
   return String(value || "").replace(
-    /([.!?]+)(["')\\]]*)\\s+((?:\\[\\d+\\]\\s*)+)/g,
+    /([.!?]+)(["')\]]*)\s+((?:\[\d+\]\s*)+)/g,
     (match, punctuation, closing, citations) => " " + citations.trim() + closing + punctuation
   );
 }
