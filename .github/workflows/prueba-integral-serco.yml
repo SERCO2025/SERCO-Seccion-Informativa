@@ -33,7 +33,7 @@ jobs:
           const fs = require("node:fs");
           const request = JSON.parse(fs.readFileSync("tests/serco-e2e-request.json", "utf8"));
           const url = new URL(request.previewUrl);
-          if (url.protocol !== "https:" || !/^seccion-informativa-[a-z0-9-]+-luca-team6\\.vercel\\.app$/i.test(url.hostname)) {
+          if (url.protocol !== "https:" || !url.hostname.startsWith("seccion-informativa-") || !url.hostname.endsWith("-luca-team6.vercel.app")) {
             throw new Error("La URL no pertenece al Preview autorizado de Sección Informativa SERCO.");
           }
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "url=" + url.origin + String.fromCharCode(10));
