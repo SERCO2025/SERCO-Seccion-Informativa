@@ -1,7 +1,4 @@
 {
-  "previewUrl": "https://seccion-informativa-oieye5gxg-luca-team6.vercel.app",
-  "requestedAt": "2027-01-01T09:33:00.713Z",
-  "purpose": "Validación económica del flujo SERCO: biblioteca oficial, pregunta precargada y autorización externa visible; no iniciar Tavily.",
-  "retryReason": "Verificar el despliegue posterior a la corrección del verificador sin consumir créditos externos.",
-  "mode": "consent-only"
+  "previewUrl": "https://seccion-informativa-f4338eiok-luca-team6.vercel.app",
+  "mode": "full"
 }
