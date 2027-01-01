@@ -48,7 +48,7 @@ function buildClaims(visitorAnswer, expandedAnswer, claimEvidence) {
     section,
     text,
     displayText: text,
-    sourceIds: [...new Set([...text.matchAll(/\\[(\\d+)\\]/g)].map((match) => Number(match[1])))]
+    sourceIds: [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((match) => Number(match[1])))]
   });
   return [
     ...splitAnswerClaims(visitorAnswer).map((text, index) => toFallbackClaim(text, "visitorAnswer:" + index, "visitorAnswer")),
