@@ -286,6 +286,13 @@ function retainDirectCitedResearchStatements(value, directSourceIds) {
   };
 }
 
+function normalizeTrailingCitationPlacement(value) {
+  return String(value || "").replace(
+    /([.!?]+)(["')\\]]*)\\s+((?:\\[\\d+\\]\\s*)+)/g,
+    (match, punctuation, closing, citations) => " " + citations.trim() + closing + punctuation
+  );
+}
+
 function parseResearchOutput(raw, sourceCount) {
   if (typeof raw !== "string" || !raw.trim()) {
     throw new ResearchSynthesisError("El proveedor no devolvió contenido.", "INVALID_RESEARCH_OUTPUT", "EMPTY_OUTPUT");
@@ -301,9 +308,18 @@ function parseResearchOutput(raw, sourceCount) {
     throw new ResearchSynthesisError("El proveedor no devolvió un objeto JSON.", "INVALID_RESEARCH_OUTPUT", "JSON_ROOT_NOT_OBJECT");
   }
 
-  let internalReport = typeof parsed.internalReport === "string" ? parsed.internalReport.trim() : "";
-  let visitorAnswer = typeof parsed.visitorAnswer === "string" ? parsed.visitorAnswer.trim() : "";
-  let expandedAnswer = typeof parsed.expandedAnswer === "string" ? parsed.expandedAnswer.trim() : "";
+  // Algunos modelos colocan la referencia después del punto ("texto. [1]").
+  // Normalizarla antes de dividir oraciones evita que el validador interprete
+  // la afirmación como una oración pública sin cita.
+  let internalReport = typeof parsed.internalReport === "string"
+    ? normalizeTrailingCitationPlacement(parsed.internalReport).trim()
+    : "";
+  let visitorAnswer = typeof parsed.visitorAnswer === "string"
+    ? normalizeTrailingCitationPlacement(parsed.visitorAnswer).trim()
+    : "";
+  let expandedAnswer = typeof parsed.expandedAnswer === "string"
+    ? normalizeTrailingCitationPlacement(parsed.expandedAnswer).trim()
+    : "";
   const claimEvidence = parsed.claimEvidence;
   const sourceRelevance = parsed.sourceRelevance;
   if (!internalReport || !visitorAnswer || !expandedAnswer) {
@@ -692,7 +708,7 @@ function createProviderAdapters(options = {}) {
           // rechazo del esquema estricto seguido de un reintento inmediato.
           max_completion_tokens: Number.isInteger(requestOptions.maxCompletionTokens)
             ? Math.min(Math.max(requestOptions.maxCompletionTokens, 1000), 6000)
-            : 3000,
+            : 5000,
           // El modelo GPT-OSS puede rechazar la validación JSON del endpoint Groq.
           // El prompt ya exige JSON; parseResearchOutput valida la estructura al recibirla.
           stream: false
