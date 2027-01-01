@@ -1,5 +1,6 @@
 {
   "previewUrl": "https://seccion-informativa-4f3we96kb-luca-team6.vercel.app",
-  "requestedAt": "2027-01-01T08:01:37.368Z",
-  "purpose": "Prueba integral única de visitante SERCO; autorizar investigación externa solo si la biblioteca oficial la solicita."
+  "requestedAt": "2027-01-01T08:02:06.934Z",
+  "purpose": "Prueba integral única de visitante SERCO; autorizar investigación externa solo si la biblioteca oficial la solicita.",
+  "retryReason": "Corregida la validación de dominio del Preview; la ejecución anterior se detuvo antes de abrir el navegador y no realizó investigación externa."
 }
