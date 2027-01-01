@@ -342,7 +342,7 @@ test("limita el presupuesto de salida de Groq para evitar reservas excesivas de 
   });
   const groq = adapters.find((item) => item.provider === "groq");
   await groq.generate({ system: "system", user: "user" }, "consulta", []);
-  assert.equal(sentBody.max_completion_tokens, 3000);
+  assert.equal(sentBody.max_completion_tokens, 5000);
 });
 
 test("envía Groq una sola solicitud sin forzar JSON object mode", async () => {
@@ -365,7 +365,7 @@ test("envía Groq una sola solicitud sin forzar JSON object mode", async () => {
 
   assert.equal(requestBodies.length, 1);
   assert.equal(Object.hasOwn(requestBodies[0], "response_format"), false);
-  assert.equal(requestBodies[0].max_completion_tokens, 3000);
+  assert.equal(requestBodies[0].max_completion_tokens, 5000);
   assert.equal(generated.raw, rawResult);
 });
 
@@ -797,7 +797,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.equal(calls[1].init.headers.Authorization, "Bearer groq-test-key");
   assert.equal(calls[1].body.model, DEFAULT_MODELS.groq);
   assert.equal(Object.hasOwn(calls[1].body, "response_format"), false);
-  assert.equal(calls[1].body.max_completion_tokens, 3000);
+  assert.equal(calls[1].body.max_completion_tokens, 5000);
   assert.equal(calls[1].body.reasoning_effort, "low");
   assert.equal(generated[1].finishReason, "stop");
 
