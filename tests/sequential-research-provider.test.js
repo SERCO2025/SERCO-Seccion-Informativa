@@ -5,7 +5,8 @@ const assert = require("node:assert/strict");
 const {
   PROVIDER_ORDER,
   DEFAULT_MODELS,
-  parseResearchOutput: parseResearchOutputCore,\n  validateDefinitionOpening,
+  parseResearchOutput: parseResearchOutputCore,
+  validateDefinitionOpening,
   diagnoseClaimEvidenceSchema,
   validateClaimEvidenceAgainstSections,
   buildResearchPrompt,
