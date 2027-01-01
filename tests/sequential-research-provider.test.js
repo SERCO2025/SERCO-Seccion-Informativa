@@ -791,7 +791,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.match(calls[0].url, /gemini-3\.8-flash:generateContent$/);
   assert.equal(calls[0].init.headers["x-goog-api-key"], "gemini-test-key");
   assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
-  assert.deepEqual(calls[0].body.generationConfig.thinkingConfig, { thinkingLevel: "LOW" });
+  assert.deepEqual(calls[0].body.generationConfig.thinkingConfig, { thinkingLevel: "MEDIUM" });
 
   assert.equal(calls[1].url, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(calls[1].init.headers.Authorization, "Bearer groq-test-key");
@@ -1358,12 +1358,12 @@ test("limita el contenido enviado a los modelos sin alterar las fuentes completa
 });
 
 
-test("permite configurar un modelo Gemini ligero y pensamiento mínimo para verificación", async () => {
+test("permite configurar un modelo Gemini ligero y pensamiento MEDIUM para verificación", async () => {
   let capturedUrl = "";
   let capturedBody = null;
   const adapters = createProviderAdapters({
     geminiModel: "gemini-3.5-flash-lite",
-    geminiThinkingLevel: "MINIMAL",
+    geminiThinkingLevel: "MEDIUM",
     env: { GEMINI_API_KEY: "gemini-test-key" },
     fetchImpl: async (url, init) => {
       capturedUrl = url;
@@ -1386,7 +1386,7 @@ test("permite configurar un modelo Gemini ligero y pensamiento mínimo para veri
   );
 
   assert.match(capturedUrl, /gemini-3\.5-flash-lite:generateContent/);
-  assert.equal(capturedBody.generationConfig.thinkingConfig.thinkingLevel, "MINIMAL");
+  assert.equal(capturedBody.generationConfig.thinkingConfig.thinkingLevel, "MEDIUM");
 });
 
 
