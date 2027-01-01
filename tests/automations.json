@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "automations": [
+    {
+      "id": "serco-e2e-consent",
+      "name": "Recorrido de visitante · sin búsqueda externa",
+      "description": "Comprueba que la pregunta se precarga, la biblioteca oficial responde con cobertura insuficiente y aparece la autorización para investigar. No inicia Tavily ni consume créditos de búsqueda.",
+      "type": "builtin",
+      "mode": "consent-only",
+      "script": "scripts/run-serco-e2e.js",
+      "status": "active",
+      "cost": "Sin créditos de búsqueda"
+    },
+    {
+      "id": "serco-e2e-full",
+      "name": "Investigación externa completa",
+      "description": "Ejecuta el recorrido completo: biblioteca SERCO, autorización externa, recuperación de fuentes, síntesis y verificación independiente. Puede consumir créditos de Tavily.",
+      "type": "builtin",
+      "mode": "full",
+      "script": "scripts/run-serco-e2e.js",
+      "status": "active",
+      "cost": "Puede consumir créditos de búsqueda"
+    }
+  ],
+  "drafts": []
+}
