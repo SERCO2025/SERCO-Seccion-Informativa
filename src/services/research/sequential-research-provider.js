@@ -293,7 +293,17 @@ function normalizeTrailingCitationPlacement(value) {
   );
 }
 
-function parseResearchOutput(raw, sourceCount) {
+function validateDefinitionOpening(query, visitorAnswer) {
+  const normalizedQuery = String(query || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+  if (!/^\\s*(?:que es|que se entiende por|define|definicion de)\\b/.test(normalizedQuery)) return null;
+  const firstSentence = String(visitorAnswer || "").trim().split(/(?<=[.!?])\\s+/)[0] || "";
+  if (!/\\b(?:es|son|consiste en|se define como|se denomina|se trata de|corresponde a)\\b/i.test(firstSentence)) {
+    return "DEFINITION_QUESTION_WITHOUT_DEFINITION_OPENING";
+  }
+  return null;
+}
+
+function parseResearchOutput(raw, sourceCount, query) {
   if (typeof raw !== "string" || !raw.trim()) {
     throw new ResearchSynthesisError("El proveedor no devolvió contenido.", "INVALID_RESEARCH_OUTPUT", "EMPTY_OUTPUT");
   }
@@ -322,7 +332,7 @@ function parseResearchOutput(raw, sourceCount) {
     : "";
   const claimEvidence = parsed.claimEvidence;
   const sourceRelevance = parsed.sourceRelevance;
-  if (!internalReport || !visitorAnswer || !expandedAnswer) {
+  const definitionOpeningFailure = validateDefinitionOpening(query, visitorAnswer);\n  if (definitionOpeningFailure) {\n    throw new ResearchSynthesisError(\n      "La respuesta no comienza definiendo el concepto solicitado.",\n      "INVALID_RESEARCH_OUTPUT",\n      definitionOpeningFailure\n    );\n  }\n  if (!internalReport || !visitorAnswer || !expandedAnswer) {
     throw new ResearchSynthesisError("Falta una de las secciones requeridas.", "INVALID_RESEARCH_OUTPUT", "MISSING_REQUIRED_SECTION");
   }
 
@@ -844,7 +854,7 @@ function createSequentialResearchProvider(options = {}) {
           if (generated && String(generated.finishReason || "").toLowerCase() === "length") {
             throw new ResearchSynthesisError("La salida alcanzó el límite de tokens del proveedor.", "PROVIDER_OUTPUT_TRUNCATED", "FINISH_REASON_LENGTH");
           }
-          const parsed = parseResearchOutput(generated && generated.raw, sources.length);
+          const parsed = parseResearchOutput(generated && generated.raw, sources.length, query);
           console.info("[research:failover] provider_completed", {
             requestId,
             provider: adapter.provider,
