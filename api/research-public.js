@@ -1,7 +1,7 @@
 "use strict";
 
 const { createTavilySearchProvider } = require("../src/services/research/tavily-search-provider");
-const { createSequentialResearchProvider, createProviderAdapters } = require("../src/services/research/sequential-research-provider");
+const { createSequentialResearchProvider, createProviderAdapters, validateDefinitionOpening } = require("../src/services/research/sequential-research-provider");
 const { createClaimEvidenceVerifier } = require("../src/services/research/claim-evidence-verifier");
 const { createResearchHttpHandler } = require("../src/services/research/research-http-handler");
 const { createArticlePersistence } = require("../src/services/editor/article-persistence");
@@ -199,7 +199,7 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
           };
         }
       }
-      const verificationIsIndependent = verification.passed === true &&
+      let verificationIsIndependent = verification.passed === true &&
         typeof verification.provider === "string" && verification.provider !== result.answerProvider &&
         verification.method === "independent_semantic_evidence_check";
       if (verification.passed === true && !verificationIsIndependent) {
@@ -208,6 +208,22 @@ function createPersistingResearchProvider(researchProvider, articlePersistence, 
       const publishableVisitorAnswer = verificationIsIndependent && typeof verification.visitorAnswer === "string"
         ? verification.visitorAnswer
         : result.visitorAnswer;
+      const finalDefinitionOpeningFailure = result.status === "completed"
+        ? validateDefinitionOpening(result.query, publishableVisitorAnswer)
+        : null;
+      if (verificationIsIndependent && finalDefinitionOpeningFailure) {
+        verification = {
+          ...verification,
+          passed: false,
+          code: finalDefinitionOpeningFailure,
+          definitionOpeningValidation: "failed"
+        };
+        verificationIsIndependent = false;
+        console.warn("[research:verification] final_answer_definition_rejected", {
+          requestId,
+          code: finalDefinitionOpeningFailure
+        });
+      }
       const publishableExpandedAnswer = verificationIsIndependent && typeof verification.expandedAnswer === "string"
         ? verification.expandedAnswer
         : result.expandedAnswer;
