@@ -34,7 +34,7 @@ jobs:
           node --check api/automation-tests.js
           node --check api/editor-studio.js
           node --check api/editor.js
-          node -e 'const fs=require("node:fs");const source=fs.readFileSync("api/editor-studio.js","utf8");const match=source.match(/<script>\\s*([\\s\\S]*?)\\s*<\\/script>/);if(!match)throw new Error("No se encontró el script del dashboard");new Function(match[1]);'
+          node -e 'const fs=require("node:fs");const source=fs.readFileSync("api/editor-studio.js","utf8");const start=source.indexOf("<script>");const end=source.indexOf("</script>",start);if(start<0||end<0)throw new Error("No se encontró el script del dashboard");new Function(source.slice(start+8,end));'
 
       - name: Ejecutar suite completa
         run: node --test
