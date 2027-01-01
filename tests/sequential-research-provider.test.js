@@ -797,7 +797,7 @@ test("envía las solicitudes correctas a Gemini, Groq y Cloudflare Workers AI", 
   assert.equal(calls[1].init.headers.Authorization, "Bearer groq-test-key");
   assert.equal(calls[1].body.model, DEFAULT_MODELS.groq);
   assert.equal(Object.hasOwn(calls[1].body, "response_format"), false);
-  assert.equal(calls[1].body.max_completion_tokens, 1000);
+  assert.equal(calls[1].body.max_completion_tokens, 3000);
   assert.equal(calls[1].body.reasoning_effort, "low");
   assert.equal(generated[1].finishReason, "stop");
 
