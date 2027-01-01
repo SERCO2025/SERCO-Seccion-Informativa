@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const {
   PROVIDER_ORDER,
   DEFAULT_MODELS,
-  parseResearchOutput: parseResearchOutputCore,
+  parseResearchOutput: parseResearchOutputCore,\n  validateDefinitionOpening,
   diagnoseClaimEvidenceSchema,
   validateClaimEvidenceAgainstSections,
   buildResearchPrompt,
@@ -72,6 +72,36 @@ function searchProvider(calls) {
     }
   };
 }
+
+test("exige una definición inicial cuando la consulta pregunta qué es", () => {
+  assert.equal(
+    validateDefinitionOpening("¿Qué es una mojonera topográfica y para qué se utiliza?", "Sirve para marcar puntos de referencia [1]."),
+    "DEFINITION_QUESTION_WITHOUT_DEFINITION_OPENING"
+  );
+  assert.equal(
+    validateDefinitionOpening("¿Qué es una mojonera topográfica?", "Una mojonera topográfica es una marca fija en el terreno [1]."),
+    null
+  );
+  assert.equal(validateDefinitionOpening("¿Para qué sirve una mojonera?", "Sirve para marcar puntos [1]."), null);
+});
+
+test("descarta una síntesis sin definición inicial y continúa con el siguiente proveedor", async () => {
+  const calls = [];
+  const invalid = JSON.parse(rawResult);
+  invalid.visitorAnswer = "Sirve para materializar puntos de referencia [1].";
+  const provider = createSequentialResearchProvider({
+    searchProvider: searchProvider({ count: 0 }),
+    providers: [
+      adapter("gemini", async () => { calls.push("gemini"); return { raw: JSON.stringify(invalid) }; }),
+      adapter("groq", async () => { calls.push("groq"); return { raw: rawResult }; })
+    ]
+  });
+
+  const result = await provider.research({ query: "¿Qué es una mojonera topográfica?" });
+  assert.deepEqual(calls, ["gemini", "groq"]);
+  assert.equal(result.answerProvider, "groq");
+  assert.equal(result.providerAttempts[0].subcode, "DEFINITION_QUESTION_WITHOUT_DEFINITION_OPENING");
+});
 
 test("conserva el orden y los modelos aprobados de los tres proveedores", () => {
   assert.deepEqual(PROVIDER_ORDER, ["gemini", "groq", "cloudflare-workers-ai"]);
