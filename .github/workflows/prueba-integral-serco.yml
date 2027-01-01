@@ -38,6 +38,8 @@ jobs:
           }
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "url=" + url.origin + String.fromCharCode(10));
           NODE
+      - name: Validar sintaxis del navegador automatizado
+        run: node --check scripts/run-serco-e2e.js
       - name: Instalar Playwright
         run: |
           npm init -y
