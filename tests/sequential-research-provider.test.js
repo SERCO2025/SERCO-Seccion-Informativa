@@ -342,7 +342,7 @@ test("limita el presupuesto de salida de Groq para evitar reservas excesivas de 
   });
   const groq = adapters.find((item) => item.provider === "groq");
   await groq.generate({ system: "system", user: "user" }, "consulta", []);
-  assert.equal(sentBody.max_completion_tokens, 1000);
+  assert.equal(sentBody.max_completion_tokens, 3000);
 });
 
 test("envía Groq una sola solicitud sin forzar JSON object mode", async () => {
@@ -365,7 +365,7 @@ test("envía Groq una sola solicitud sin forzar JSON object mode", async () => {
 
   assert.equal(requestBodies.length, 1);
   assert.equal(Object.hasOwn(requestBodies[0], "response_format"), false);
-  assert.equal(requestBodies[0].max_completion_tokens, 1000);
+  assert.equal(requestBodies[0].max_completion_tokens, 3000);
   assert.equal(generated.raw, rawResult);
 });
 
