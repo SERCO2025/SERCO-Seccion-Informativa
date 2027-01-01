@@ -692,7 +692,7 @@ function createProviderAdapters(options = {}) {
           // rechazo del esquema estricto seguido de un reintento inmediato.
           max_completion_tokens: Number.isInteger(requestOptions.maxCompletionTokens)
             ? Math.min(Math.max(requestOptions.maxCompletionTokens, 1000), 6000)
-            : 1000,
+            : 3000,
           // El modelo GPT-OSS puede rechazar la validación JSON del endpoint Groq.
           // El prompt ya exige JSON; parseResearchOutput valida la estructura al recibirla.
           stream: false
