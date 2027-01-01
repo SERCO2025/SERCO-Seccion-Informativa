@@ -1186,6 +1186,23 @@ test("ignora mayúsculas y minúsculas al reconocer términos en todas las consu
 });
 
 
+test("el prompt exige oraciones individuales citadas y prohíbe rótulos sin evidencia en las respuestas públicas", () => {
+  const prompt = buildResearchPrompt("¿Qué es una mojonera topográfica?", [{
+    id: 1,
+    title: "Fuente topográfica",
+    url: "https://example.org/topografia",
+    publishedDate: null,
+    sourceQuality: null,
+    score: 0.9,
+    excerpt: "Una mojonera es una señal física que identifica un punto de referencia.",
+    extractedContent: ""
+  }]);
+  assert.match(prompt.system, /una sola oración por línea/);
+  assert.match(prompt.system, /No uses encabezados, etiquetas como «Respuesta:»/);
+  assert.match(prompt.system, /Coloca la referencia inmediatamente antes del signo de cierre de cada oración/);
+  assert.match(prompt.system, /No uses encabezados, etiquetas, viñetas, listas, rótulos ni líneas introductorias en expandedAnswer/);
+});
+
 test("acepta paráfrasis en el índice de evidencias sin exigir coincidencia literal con la respuesta", () => {
   const raw = JSON.stringify({
     internalReport: "La viga conduce las cargas hacia los apoyos del sistema estructural [1].",
