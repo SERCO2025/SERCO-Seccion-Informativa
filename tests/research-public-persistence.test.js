@@ -272,6 +272,41 @@ test("publica solo las afirmaciones respaldadas y conserva la síntesis íntegra
   assert.equal(document._research_private.verification.partial, true);
 });
 
+test("bloquea una respuesta del verificador que elimina la definición inicial", async () => {
+  let document;
+  const original = completedResult();
+  const provider = createPersistingResearchProvider(
+    { async research() { return original; } },
+    { async save(input) {
+      document = input.document;
+      return { saved: { article_id: "article-definition-rewrite", public_id: "public-definition-rewrite", version_number: 1 }, chunk_count: 1 };
+    } },
+    {
+      verifier: { async verify() {
+        return {
+          passed: true,
+          provider: "groq",
+          model: "groq-verifier-test",
+          method: "independent_semantic_evidence_check",
+          visitorAnswer: "Sirve para transmitir cargas hacia los apoyos [1].",
+          expandedAnswer: original.expandedAnswer
+        };
+      } }
+    }
+  );
+
+  const result = await provider.research({ query: "¿Qué es una trabe?" });
+
+  assert.equal(result.status, "verification_failed");
+  assert.equal(result.verification.passed, false);
+  assert.equal(result.verification.code, "DEFINITION_QUESTION_WITHOUT_DEFINITION_OPENING");
+  assert.equal(result.persistence, "saved_partial_for_review");
+  assert.equal(document.ai_retrieval_enabled, false);
+  assert.equal(Object.hasOwn(document, "visitorAnswer"), false);
+  assert.equal(Object.hasOwn(document, "expandedAnswer"), false);
+  assert.match(document.content_html, /no superó la verificación independiente/);
+});
+
 test("una síntesis sin verificación independiente se conserva solo en el expediente privado", async () => {
   let document;
   const provider = createPersistingResearchProvider(
