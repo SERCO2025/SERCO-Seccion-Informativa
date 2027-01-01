@@ -83,7 +83,13 @@ async function main() {
         return !busy && panelVisible && finalStatus;
       }, null, { timeout: 90000 });
       externalResearchFinished = true;
-      researchTitle = await page.locator("#researchPanel h2").innerText().catch(() => "");
+      researchTitle = await page.locator("#researchPanel").locator("h2").first().textContent().then(value => (value || "").trim()).catch(() => "");
+      if (!researchTitle) {
+        researchTitle = await page.locator("#researchPanel").evaluate(panel => {
+          const heading = panel.querySelector("h2");
+          return heading ? (heading.textContent || "").trim() : "";
+        }).catch(() => "");
+      }
       researchReport = await page.locator("#researchReport").innerText().catch(() => "");
       statusText = await page.locator("#status").innerText().catch(() => "");
       productOutcome = classifyOutcome(researchTitle, researchReport, statusText);
