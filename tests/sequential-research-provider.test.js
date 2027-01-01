@@ -434,6 +434,12 @@ test("acepta más de 60 afirmaciones dentro del límite editorial de 180", () =>
 });
 
 
+test("el prompt exige definir primero el concepto antes de explicar su utilidad", () => {
+  const prompt = buildResearchPrompt("¿Qué es una mojonera topográfica y para qué se utiliza?", []);
+  assert.match(prompt.system, /La primera oración debe definir o identificar explícitamente el objeto, concepto o procedimiento preguntado/);
+  assert.match(prompt.system, /no empieces con una utilidad, consecuencia o aplicación sin haber identificado primero qué es/);
+});
+
 test("el prompt evita generalizar la diferencia entre trabe y viga y usa terminología mexicana", () => {
   const prompt = buildResearchPrompt("¿Qué es una trabe?", []);
   assert.match(prompt.system, /no afirmes que una trabe siempre es primaria y una viga siempre secundaria/);
