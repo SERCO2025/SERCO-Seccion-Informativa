@@ -29,5 +29,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Validar sintaxis de las APIs administrativas
+        run: |
+          node --check api/automation-tests.js
+          node --check api/editor-studio.js
+          node --check api/editor.js
+
       - name: Ejecutar suite completa
         run: node --test
