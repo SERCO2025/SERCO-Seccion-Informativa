@@ -6,6 +6,19 @@ on:
       - desarrollo
     paths:
       - "tests/serco-e2e-request.json"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Modalidad de prueba"
+        required: true
+        type: choice
+        options:
+          - consent-only
+          - full
+      preview_url:
+        description: "URL del Preview SERCO que se probará"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -28,10 +41,16 @@ jobs:
       - name: Validar solicitud y URL Preview
         id: preview
         shell: bash
+        env:
+          SERCO_DISPATCH_PREVIEW_URL: ${{ github.event.inputs.preview_url }}
+          SERCO_DISPATCH_MODE: ${{ github.event.inputs.mode }}
         run: |
           node <<'NODE'
           const fs = require("node:fs");
-          const request = JSON.parse(fs.readFileSync("tests/serco-e2e-request.json", "utf8"));
+          const dispatchedUrl = process.env.SERCO_DISPATCH_PREVIEW_URL || "";
+          const request = dispatchedUrl
+            ? { previewUrl: dispatchedUrl, mode: process.env.SERCO_DISPATCH_MODE || "consent-only" }
+            : JSON.parse(fs.readFileSync("tests/serco-e2e-request.json", "utf8"));
           const url = new URL(request.previewUrl);
           if (url.protocol !== "https:" || !url.hostname.startsWith("seccion-informativa-") || !url.hostname.endsWith("-luca-team6.vercel.app")) {
             throw new Error("La URL no pertenece al Preview autorizado de Sección Informativa SERCO.");
