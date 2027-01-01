@@ -160,7 +160,7 @@ module.exports = async function editorApi(req, res) {
             synthesis: {
               order: ["gemini", "groq", "cloudflare-workers-ai"],
               providers: [
-                { id: "gemini", name: "Gemini", configured: configured("GEMINI_API_KEY"), model: process.env.GEMINI_RESEARCH_MODEL || "gemini-3.8-flash", thinking: "MEDIUM", timeoutMs: 25000 },
+                { id: "gemini", name: "Gemini", configured: configured("GEMINI_API_KEY"), model: process.env.GEMINI_RESEARCH_MODEL || "gemini-3.8-flash", thinking: "LOW", timeoutMs: 25000 },
                 { id: "groq", name: "Groq", configured: configured("GROQ_API_KEY"), model: process.env.GROQ_MODEL || "openai/gpt-oss-120b", timeoutMs: 8000 },
                 { id: "cloudflare-workers-ai", name: "Cloudflare Workers AI", configured: configured("CLOUDFLARE_ACCOUNT_ID") && configured("CLOUDFLARE_API_TOKEN"), model: process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash", timeoutMs: 18000 }
               ]
@@ -168,7 +168,7 @@ module.exports = async function editorApi(req, res) {
             verification: {
               method: "Verificación semántica independiente de afirmaciones y evidencias citadas",
               providers: [
-                { id: "gemini", name: "Gemini", configured: configured("GEMINI_API_KEY"), model: "gemini-3.5-flash-lite", thinking: "MEDIUM", timeoutMs: 18000 },
+                { id: "gemini", name: "Gemini", configured: configured("GEMINI_API_KEY"), model: "gemini-3.5-flash-lite", thinking: "MINIMAL", timeoutMs: 18000 },
                 { id: "cloudflare-workers-ai", name: "Cloudflare Workers AI", configured: configured("CLOUDFLARE_ACCOUNT_ID") && configured("CLOUDFLARE_API_TOKEN"), model: process.env.CLOUDFLARE_AI_MODEL || "@cf/zai-org/glm-4.7-flash", timeoutMs: 18000 }
               ],
               totalTimeoutMs: 30000,
