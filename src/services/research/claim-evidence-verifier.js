@@ -107,14 +107,14 @@ function validateVerifierClaims(claims, expectedClaims, sources) {
         return { passed: false, code: "VERIFIER_EVIDENCE_INVALID", claims: validated };
       }
       const expectedClaim = expected.get(item.claimId);
-      if (Array.isArray(expectedClaim.sourceIds) && expectedClaim.sourceIds.length &&
-          !expectedClaim.sourceIds.includes(Number(citation.sourceId))) {
-        return { passed: false, code: "VERIFIER_SOURCE_NOT_CITED_FOR_CLAIM", claims: validated };
-      }
       const source = sourceMap.get(String(citation.sourceId));
       const evidenceText = source && String(source.evidenceText || source.excerpt || "");
       if (!source || evidenceText.trim().length < 20) {
         return { passed: false, code: "VERIFIER_SOURCE_EVIDENCE_UNAVAILABLE", claims: validated };
+      }
+      if (Array.isArray(expectedClaim.sourceIds) && expectedClaim.sourceIds.length &&
+          !expectedClaim.sourceIds.includes(Number(citation.sourceId))) {
+        return { passed: false, code: "VERIFIER_SOURCE_NOT_CITED_FOR_CLAIM", claims: validated };
       }
       evidence.push({ sourceId: String(citation.sourceId), support: citation.support.trim().slice(0, 1000) });
     }
