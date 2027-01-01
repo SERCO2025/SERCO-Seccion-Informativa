@@ -43,9 +43,16 @@ function buildClaims(visitorAnswer, expandedAnswer, claimEvidence) {
       });
     }
   }
+  const toFallbackClaim = (text, id, section) => ({
+    id,
+    section,
+    text,
+    displayText: text,
+    sourceIds: [...new Set([...text.matchAll(/\\[(\\d+)\\]/g)].map((match) => Number(match[1])))]
+  });
   return [
-    ...splitAnswerClaims(visitorAnswer).map((text, index) => ({ id: "visitorAnswer:" + index, section: "visitorAnswer", text, displayText: text })),
-    ...splitAnswerClaims(expandedAnswer).map((text, index) => ({ id: "expandedAnswer:" + index, section: "expandedAnswer", text, displayText: text }))
+    ...splitAnswerClaims(visitorAnswer).map((text, index) => toFallbackClaim(text, "visitorAnswer:" + index, "visitorAnswer")),
+    ...splitAnswerClaims(expandedAnswer).map((text, index) => toFallbackClaim(text, "expandedAnswer:" + index, "expandedAnswer"))
   ];
 }
 
